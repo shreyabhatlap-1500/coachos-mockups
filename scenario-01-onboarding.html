@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoachOS — Scenario 1: New Coach Onboards</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  :root {
+    --ink: #1a1714;
+    --paper: #f8f5f0;
+    --cream: #ede9e1;
+    --gold: #c9a84c;
+    --gold-light: #e8d5a0;
+    --rust: #a0522d;
+    --muted: #8c8279;
+    --white: #ffffff;
+    --border: #d8d0c4;
+    --success: #4a7c59;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  /* ============ SCENARIO HEADER ============ */
+  .scenario-header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 16px 40px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .scenario-tag {
+    background: var(--gold);
+    color: var(--ink);
+    padding: 4px 12px;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+  .screen-tabs {
+    display: flex;
+    gap: 0;
+    background: #f0ece5;
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+  }
+  .screen-tab {
+    padding: 14px 24px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    letter-spacing: 0.03em;
+  }
+  .screen-tab.active {
+    color: var(--ink);
+    border-bottom-color: var(--gold);
+  }
+  .screen-tab:hover:not(.active) { color: var(--ink); }
+
+  /* ============ SCREENS ============ */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ============ S-01 LOGIN / REGISTRATION ============ */
+  .login-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: calc(100vh - 94px);
+  }
+
+  .login-brand {
+    background: var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 80px;
+    position: relative;
+    overflow: hidden;
+  }
+  .login-brand::before {
+    content: '';
+    position: absolute;
+    top: -100px; right: -100px;
+    width: 500px; height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(201,168,76,0.12) 0%, transparent 70%);
+  }
+  .login-brand::after {
+    content: '';
+    position: absolute;
+    bottom: 60px; left: -60px;
+    width: 300px; height: 300px;
+    border: 1px solid rgba(201,168,76,0.15);
+    border-radius: 50%;
+  }
+  .brand-logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 42px;
+    font-weight: 300;
+    color: var(--paper);
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .brand-logo span { color: var(--gold); }
+  .brand-tagline {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 64px;
+  }
+  .brand-quote {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--gold-light);
+    line-height: 1.5;
+    max-width: 360px;
+    position: relative;
+    z-index: 1;
+  }
+  .brand-quote::before {
+    content: '"';
+    font-size: 80px;
+    line-height: 0;
+    position: absolute;
+    top: 20px; left: -24px;
+    opacity: 0.2;
+    color: var(--gold);
+  }
+  .brand-features {
+    margin-top: 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: relative;
+    z-index: 1;
+  }
+  .brand-feature {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: rgba(248,245,240,0.6);
+  }
+  .brand-feature-dot {
+    width: 6px; height: 6px;
+    background: var(--gold);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .login-form-panel {
+    background: var(--white);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+  }
+  .login-form-inner { width: 100%; max-width: 380px; }
+  .form-toggle {
+    display: flex;
+    background: var(--cream);
+    border-radius: 2px;
+    padding: 4px;
+    margin-bottom: 40px;
+  }
+  .form-toggle-btn {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 1px;
+    transition: all 0.2s;
+  }
+  .form-toggle-btn.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .form-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px;
+    font-weight: 300;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+  .form-subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 36px;
+  }
+  .form-group { margin-bottom: 20px; }
+  .form-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .form-input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: var(--gold); background: var(--white); }
+  .form-input::placeholder { color: #c0b8ae; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-top: 8px;
+  }
+  .btn-primary:hover { background: #2d2a26; }
+  .form-divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 24px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .form-divider::before, .form-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .form-link {
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 20px;
+  }
+  .form-link a { color: var(--gold); text-decoration: none; font-weight: 500; }
+  .form-password-note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* Registration extra fields */
+  .reg-fields { display: none; }
+  .reg-fields.active { display: block; }
+
+  /* ============ S-02 ONBOARDING CHECKLIST ============ */
+  .dashboard-shell {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    min-height: calc(100vh - 94px);
+  }
+  .sidebar {
+    background: var(--ink);
+    padding: 32px 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar-logo {
+    padding: 0 28px 32px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    margin-bottom: 20px;
+  }
+  .sidebar-logo-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 24px;
+    font-weight: 300;
+    color: var(--paper);
+    letter-spacing: 0.06em;
+  }
+  .sidebar-logo-text span { color: var(--gold); }
+  .nav-section-label {
+    padding: 8px 28px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.3);
+    margin-top: 8px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 28px;
+    font-size: 13px;
+    color: rgba(248,245,240,0.6);
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .nav-item:hover { color: var(--paper); background: rgba(255,255,255,0.05); }
+  .nav-item.active { color: var(--paper); background: rgba(201,168,76,0.1); }
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: var(--gold);
+  }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .sidebar-bottom {
+    margin-top: auto;
+    padding: 20px 28px 0;
+    border-top: 1px solid rgba(255,255,255,0.07);
+  }
+  .sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .avatar {
+    width: 36px; height: 36px;
+    background: var(--gold);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .sidebar-user-name { font-size: 13px; color: var(--paper); font-weight: 500; }
+  .sidebar-user-role { font-size: 11px; color: var(--muted); }
+
+  .main-content {
+    background: var(--paper);
+    overflow-y: auto;
+  }
+  .page-header {
+    background: var(--white);
+    padding: 28px 40px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .page-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-weight: 300;
+    color: var(--ink);
+  }
+  .page-subtitle { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .page-body { padding: 40px; }
+
+  /* Onboarding Banner */
+  .onboarding-banner {
+    background: linear-gradient(135deg, #1a1714 0%, #2d2820 100%);
+    border-radius: 2px;
+    padding: 40px;
+    margin-bottom: 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .onboarding-banner::after {
+    content: '';
+    position: absolute;
+    right: -80px; top: -80px;
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    border: 60px solid rgba(201,168,76,0.08);
+  }
+  .onboarding-welcome {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 30px;
+    font-weight: 300;
+    color: var(--paper);
+    margin-bottom: 8px;
+  }
+  .onboarding-sub { font-size: 13px; color: rgba(248,245,240,0.5); max-width: 400px; line-height: 1.6; }
+  .onboarding-progress-ring {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+  }
+  .progress-circle {
+    width: 100px; height: 100px;
+    position: relative;
+  }
+  .progress-circle svg { transform: rotate(-90deg); }
+  .progress-circle-track { fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 6; }
+  .progress-circle-fill {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 264;
+    stroke-dashoffset: 176; /* 33% done */
+    transition: stroke-dashoffset 1s ease;
+  }
+  .progress-circle-label {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .progress-pct {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 26px;
+    font-weight: 300;
+    color: var(--paper);
+    line-height: 1;
+  }
+  .progress-pct-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* Checklist */
+  .checklist-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .checklist-item {
+    background: var(--white);
+    border: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .checklist-item:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .checklist-item.done { background: #f9fdf9; border-color: #b8dcbc; }
+  .check-icon {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: var(--cream);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .checklist-item.done .check-icon {
+    background: #d4edda;
+    color: var(--success);
+  }
+  .checklist-item.active-step .check-icon {
+    background: rgba(201,168,76,0.15);
+  }
+  .check-content-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .checklist-item.done .check-content-title { color: var(--muted); text-decoration: line-through; }
+  .check-content-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .check-badge {
+    position: absolute;
+    top: 12px; right: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+  }
+  .badge-done { background: #d4edda; color: var(--success); }
+  .badge-next { background: rgba(201,168,76,0.15); color: var(--gold); }
+
+  /* Team invites section */
+  .section-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    margin-top: 24px;
+  }
+  .section-card-header {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .section-card-body { padding: 28px; }
+  .invite-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .invite-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+  }
+  .invite-input:focus { border-color: var(--gold); }
+  .role-select {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+    cursor: pointer;
+    min-width: 120px;
+  }
+  .btn-gold {
+    padding: 10px 20px;
+    background: var(--gold);
+    color: var(--ink);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .invited-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--cream);
+    padding: 6px 12px;
+    font-size: 12px;
+    margin: 4px;
+  }
+  .invited-chip-status {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #f0b429;
+  }
+
+  /* Stat cards row */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .stat-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    padding: 24px;
+  }
+  .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .stat-value {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 36px;
+    font-weight: 300;
+    color: var(--ink);
+  }
+  .stat-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Tooltip hint */
+  .tip-bar {
+    background: rgba(201,168,76,0.08);
+    border: 1px solid rgba(201,168,76,0.25);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: #8a6d20;
+  }
+  .tip-icon { font-size: 16px; }
+
+  /* Annotations */
+  .anno {
+    display: inline-block;
+    background: #2d2820;
+    color: var(--gold);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 2px 8px;
+    text-transform: uppercase;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<!-- Scenario Header -->
+<div class="scenario-header">
+  <div class="scenario-tag">Scenario 1</div>
+  <span>New Coach Onboards the Platform · S-01 Login / Registration + S-02 Onboarding Checklist</span>
+</div>
+
+<!-- Screen Tabs -->
+<div class="screen-tabs">
+  <div class="screen-tab active" onclick="showScreen('login')">S-01 · Login &amp; Registration</div>
+  <div class="screen-tab" onclick="showScreen('register')">S-01b · New Account Registration</div>
+  <div class="screen-tab" onclick="showScreen('onboarding')">S-02 · Onboarding Checklist</div>
+</div>
+
+<!-- ==================== SCREEN S-01: LOGIN ==================== -->
+<div class="screen active" id="screen-login">
+  <div class="login-layout">
+    <div class="login-brand">
+      <div class="brand-logo">Coach<span>OS</span></div>
+      <div class="brand-tagline">Executive Coaching Platform</div>
+      <div class="brand-quote">Clarity begins with a single, well-managed relationship.</div>
+      <div class="brand-features">
+        <div class="brand-feature"><div class="brand-feature-dot"></div> CRM built for coaching firms</div>
+        <div class="brand-feature"><div class="brand-feature-dot"></div> Smart scheduling with calendar sync</div>
+        <div class="brand-feature"><div class="brand-feature-dot"></div> Invoicing & Stripe payments</div>
+        <div class="brand-feature"><div class="brand-feature-dot"></div> Private client portals</div>
+      </div>
+    </div>
+    <div class="login-form-panel">
+      <div class="login-form-inner">
+        <div class="form-toggle">
+          <div class="form-toggle-btn active">Sign In</div>
+          <div class="form-toggle-btn">Create Account</div>
+        </div>
+        <h2 class="form-title">Welcome back</h2>
+        <p class="form-subtitle">Sign in to your coaching workspace</p>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" placeholder="coach@firm.com" value="sarah.coach@meridian.co">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-input" placeholder="Your password" value="••••••••••">
+        </div>
+        <button class="btn-primary">Sign In to CoachOS</button>
+        <div class="form-divider">or</div>
+        <div class="form-link"><a href="#">Forgot your password?</a> — We'll send a reset link.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN S-01b: REGISTER ==================== -->
+<div class="screen" id="screen-register">
+  <div class="login-layout">
+    <div class="login-brand">
+      <div class="brand-logo">Coach<span>OS</span></div>
+      <div class="brand-tagline">Executive Coaching Platform</div>
+      <div class="brand-quote">Your first client is the most important one to get right.</div>
+      <div class="brand-features">
+        <div class="brand-feature"><div class="brand-feature-dot"></div> Up to 5 coaches per workspace</div>
+        <div class="brand-feature"><div class="brand-feature-dot"></div> Up to 20 active clients per coach</div>
+        <div class="brand-feature"><div class="brand-feature-dot"></div> Free to set up — Stripe for payments</div>
+        <div class="brand-feature"><div class="brand-feature-dot"></div> No credit card required to start</div>
+      </div>
+    </div>
+    <div class="login-form-panel">
+      <div class="login-form-inner">
+        <div class="form-toggle">
+          <div class="form-toggle-btn">Sign In</div>
+          <div class="form-toggle-btn active">Create Account</div>
+        </div>
+        <h2 class="form-title">Create your account</h2>
+        <p class="form-subtitle">You'll be set up as <strong>Business Owner</strong> — add coaches after.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">First Name</label>
+            <input type="text" class="form-input" placeholder="Sarah" value="Sarah">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Last Name</label>
+            <input type="text" class="form-input" placeholder="Mitchell" value="Mitchell">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Work Email</label>
+          <input type="email" class="form-input" placeholder="you@firm.com" value="sarah@meridiancoaching.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Firm / Practice Name</label>
+          <input type="text" class="form-input" placeholder="Meridian Executive Coaching" value="Meridian Executive Coaching">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-input" placeholder="Minimum 8 characters" value="••••••••••••">
+          <div class="form-password-note">At least 8 characters with one number or symbol.</div>
+        </div>
+        <button class="btn-primary">Create Account &amp; Begin Setup →</button>
+        <div class="form-link" style="margin-top:16px">Already have an account? <a href="#">Sign in</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN S-02: ONBOARDING CHECKLIST ==================== -->
+<div class="screen" id="screen-onboarding">
+  <div class="dashboard-shell">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-text">Coach<span>OS</span></div>
+      </div>
+      <div class="nav-section-label">Main</div>
+      <div class="nav-item active">
+        <span class="nav-icon">⬛</span> Dashboard
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">👥</span> Clients
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📅</span> Schedule
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📊</span> Pipeline
+      </div>
+      <div class="nav-section-label">Finance</div>
+      <div class="nav-item">
+        <span class="nav-icon">🧾</span> Invoices
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📈</span> Revenue
+      </div>
+      <div class="nav-section-label">Content</div>
+      <div class="nav-item">
+        <span class="nav-icon">📚</span> Library
+      </div>
+      <div class="nav-section-label">Admin</div>
+      <div class="nav-item">
+        <span class="nav-icon">⚙️</span> Settings
+      </div>
+      <div class="sidebar-bottom">
+        <div class="sidebar-user">
+          <div class="avatar">SM</div>
+          <div>
+            <div class="sidebar-user-name">Sarah Mitchell</div>
+            <div class="sidebar-user-role">Business Owner</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="main-content">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Good morning, Sarah</div>
+          <div class="page-subtitle">Let's get your workspace ready — 1 of 3 steps complete.</div>
+        </div>
+      </div>
+      <div class="page-body">
+
+        <!-- Onboarding Banner -->
+        <div class="onboarding-banner">
+          <div>
+            <div class="onboarding-welcome">Welcome to CoachOS</div>
+            <div class="onboarding-sub">Complete the setup checklist below to get your workspace ready. Most firms are fully set up within 15 minutes.</div>
+          </div>
+          <div class="onboarding-progress-ring">
+            <div class="progress-circle">
+              <svg width="100" height="100" viewBox="0 0 100 100">
+                <circle class="progress-circle-track" cx="50" cy="50" r="42"/>
+                <circle class="progress-circle-fill" cx="50" cy="50" r="42"/>
+              </svg>
+              <div class="progress-circle-label">
+                <div class="progress-pct">1/3</div>
+                <div class="progress-pct-label">done</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tip Bar -->
+        <div class="tip-bar">
+          <span class="tip-icon">💡</span>
+          <span>This checklist will disappear once all steps are complete. You can access setup help anytime from <strong>Settings → Setup Guide</strong>.</span>
+        </div>
+
+        <!-- Checklist Grid -->
+        <div class="checklist-grid" style="margin-bottom: 32px;">
+          
+          <div class="checklist-item done">
+            <div class="check-icon">✅</div>
+            <div>
+              <div class="check-content-title">Create your account</div>
+              <div class="check-content-desc">Registered as Business Owner. Your workspace <em>meridiancoaching</em> is active.</div>
+            </div>
+            <div class="check-badge badge-done">Done</div>
+          </div>
+
+          <div class="checklist-item active-step">
+            <div class="check-icon">👥</div>
+            <div>
+              <div class="check-content-title">Invite your coaches</div>
+              <div class="check-content-desc">Add up to 4 more coaches or assistants to your workspace. They'll set their own password on first login.</div>
+            </div>
+            <div class="check-badge badge-next">Next Up</div>
+          </div>
+
+          <div class="checklist-item">
+            <div class="check-icon">🎨</div>
+            <div>
+              <div class="check-content-title">Upload your logo &amp; branding</div>
+              <div class="check-content-desc">Your logo appears on client invoices and the client portal. Upload a PNG or SVG (max 2MB).</div>
+            </div>
+          </div>
+
+          <div class="checklist-item">
+            <div class="check-icon">📅</div>
+            <div>
+              <div class="check-content-title">Connect your calendar</div>
+              <div class="check-content-desc">Sync with Google Calendar or Apple Calendar. Sessions booked in CoachOS appear in your calendar automatically.</div>
+            </div>
+          </div>
+
+          <div class="checklist-item">
+            <div class="check-icon">💳</div>
+            <div>
+              <div class="check-content-title">Connect Stripe for payments</div>
+              <div class="check-content-desc">Accept card payments from clients via Stripe. Refunds and subscriptions sync automatically.</div>
+            </div>
+          </div>
+
+          <div class="checklist-item">
+            <div class="check-icon">👤</div>
+            <div>
+              <div class="check-content-title">Add your first client</div>
+              <div class="check-content-desc">Create a client record and optionally place them in your sales pipeline. Import from CSV supported.</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Team Invites Section -->
+        <div class="section-card">
+          <div class="section-card-header">
+            <div class="section-card-title">Invite Team Members <span class="anno">FR-AUTH-07</span></div>
+            <span style="font-size:12px; color: var(--muted);">Invitations sent within 5 minutes</span>
+          </div>
+          <div class="section-card-body">
+            <div class="invite-row">
+              <input class="invite-input" type="email" placeholder="colleague@firm.com" value="james.reynolds@meridian.co">
+              <select class="role-select">
+                <option>Coach</option>
+                <option>Assistant</option>
+              </select>
+              <button class="btn-gold">Send Invite</button>
+            </div>
+            <div class="invite-row">
+              <input class="invite-input" type="email" placeholder="Add another email...">
+              <select class="role-select">
+                <option>Coach</option>
+                <option>Assistant</option>
+              </select>
+              <button class="btn-gold">Send Invite</button>
+            </div>
+            <div style="margin-top: 16px;">
+              <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;">Pending Invitations</div>
+              <span class="invited-chip">
+                <div class="invited-chip-status"></div>
+                james.reynolds@meridian.co · Coach · Pending
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.screen-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+</script>
+</body>
+</html>

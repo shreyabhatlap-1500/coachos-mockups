@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoachOS — Scenario 5: Client Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #1a1714;
+    --paper: #f8f5f0;
+    --cream: #ede9e1;
+    --gold: #c9a84c;
+    --gold-faint: rgba(201,168,76,0.09);
+    --gold-light: #e8d5a0;
+    --muted: #8c8279;
+    --white: #ffffff;
+    --border: #d8d0c4;
+    --success: #4a7c59;
+    --danger: #b83232;
+    --warn: #b85c1a;
+    --success-faint: rgba(74,124,89,0.08);
+    --portal-bg: #f4f1ec;
+    --portal-accent: #2a3a2e;
+  }
+  body { font-family:'DM Sans',sans-serif; background:var(--paper); color:var(--ink); min-height:100vh; }
+
+  /* ── CHROME ── */
+  .scenario-header { background:var(--ink); color:var(--paper); padding:14px 40px; display:flex; align-items:center; gap:16px; font-size:12px; font-weight:500; letter-spacing:.09em; text-transform:uppercase; }
+  .scenario-tag { background:var(--gold); color:var(--ink); padding:4px 12px; font-weight:700; font-size:11px; }
+  .screen-tabs { display:flex; background:#f0ece5; border-bottom:1px solid var(--border); padding:0 40px; overflow-x:auto; }
+  .screen-tab { padding:13px 22px; font-size:12px; font-weight:500; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; transition:all .2s; }
+  .screen-tab.active { color:var(--ink); border-bottom-color:var(--gold); }
+  .screen { display:none; }
+  .screen.active { display:block; }
+  .anno { display:inline-block; background:#2d2820; color:var(--gold); font-size:9px; font-weight:700; letter-spacing:.08em; padding:2px 7px; text-transform:uppercase; margin-left:6px; vertical-align:middle; }
+  .pill { display:inline-block; padding:3px 10px; font-size:11px; font-weight:600; border-radius:2px; }
+  .pill-green { background:#d4edda; color:#2f6b3c; }
+  .pill-gold { background:rgba(201,168,76,.18); color:#8a6a18; }
+  .pill-grey { background:var(--cream); color:var(--muted); }
+  .pill-red { background:#fde8e8; color:var(--danger); }
+
+  /* ═══════════════════════════════════════
+     PORTAL SHELL — clean client-facing design
+     Distinct from coach shell: lighter, warmer
+  ════════════════════════════════════════ */
+  .portal-root { min-height:calc(100vh - 86px); background:var(--portal-bg); display:grid; grid-template-columns:260px 1fr; }
+
+  /* Portal sidebar */
+  .portal-sidebar {
+    background:var(--portal-accent);
+    display:flex; flex-direction:column;
+    padding:0;
+  }
+  .portal-brand {
+    padding:32px 28px 28px;
+    border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  .portal-firm-logo {
+    font-family:'Cormorant Garamond',serif;
+    font-size:20px; font-weight:300;
+    color:var(--paper); letter-spacing:.06em;
+    margin-bottom:4px;
+  }
+  .portal-firm-logo span { color:var(--gold); }
+  .portal-firm-label { font-size:10px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:rgba(248,245,240,.35); }
+  .portal-user-card {
+    padding:24px 28px;
+    border-bottom:1px solid rgba(255,255,255,.07);
+    display:flex; align-items:center; gap:14px;
+  }
+  .portal-avatar {
+    width:44px; height:44px; border-radius:50%;
+    background:var(--gold);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Cormorant Garamond',serif;
+    font-size:18px; font-weight:300;
+    color:var(--ink); flex-shrink:0;
+  }
+  .portal-user-name { font-size:14px; font-weight:600; color:var(--paper); }
+  .portal-user-company { font-size:11px; color:rgba(248,245,240,.45); margin-top:2px; }
+  .portal-nav { padding:20px 0; flex:1; }
+  .portal-nav-item {
+    display:flex; align-items:center; gap:12px;
+    padding:12px 28px; font-size:13px;
+    color:rgba(248,245,240,.55); cursor:pointer;
+    transition:all .15s; position:relative;
+    letter-spacing:.01em;
+  }
+  .portal-nav-item:hover { color:var(--paper); background:rgba(255,255,255,.05); }
+  .portal-nav-item.active { color:var(--paper); background:rgba(201,168,76,.1); }
+  .portal-nav-item.active::before { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--gold); }
+  .portal-nav-icon { font-size:16px; width:20px; text-align:center; flex-shrink:0; }
+  .portal-nav-badge { margin-left:auto; background:var(--gold); color:var(--ink); font-size:10px; font-weight:700; padding:2px 7px; border-radius:2px; }
+  .portal-bottom {
+    padding:20px 28px;
+    border-top:1px solid rgba(255,255,255,.07);
+  }
+  .portal-bottom-label { font-size:10px; color:rgba(248,245,240,.3); margin-bottom:4px; }
+  .portal-coach-row { display:flex; align-items:center; gap:10px; }
+  .coach-avatar-sm { width:30px; height:30px; border-radius:50%; background:rgba(201,168,76,.3); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--gold); flex-shrink:0; }
+  .coach-name { font-size:12px; color:rgba(248,245,240,.7); font-weight:500; }
+
+  /* Portal main content */
+  .portal-main { overflow-y:auto; }
+  .portal-topbar {
+    background:var(--white); padding:20px 40px;
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .portal-page-title { font-family:'Cormorant Garamond',serif; font-size:28px; font-weight:300; }
+  .portal-page-sub { font-size:12px; color:var(--muted); margin-top:3px; }
+  .portal-body { padding:36px 40px; }
+
+  /* ── BUTTONS ── */
+  .btn { padding:9px 18px; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600; cursor:pointer; border:none; letter-spacing:.06em; text-transform:uppercase; }
+  .btn-dark { background:var(--ink); color:var(--paper); }
+  .btn-gold { background:var(--gold); color:var(--ink); }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--ink); }
+  .btn-success { background:var(--success); color:var(--white); }
+  .btn-sm { padding:7px 14px; font-size:11px; }
+  .qa { font-size:12px; color:var(--gold); cursor:pointer; font-weight:500; }
+
+  /* ═══════════════════════════════════════
+     S-18 GOALS & COMMITMENTS
+  ════════════════════════════════════════ */
+  .goals-grid { display:grid; grid-template-columns:1fr 300px; gap:24px; }
+  .goal-card {
+    background:var(--white); border:1px solid var(--border);
+    margin-bottom:20px;
+  }
+  .goal-card:last-child { margin-bottom:0; }
+  .goal-card-hdr {
+    padding:20px 24px; border-bottom:1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:flex-start;
+  }
+  .goal-card-title { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:300; line-height:1.3; max-width:380px; }
+  .goal-card-body { padding:20px 24px; }
+  .goal-desc { font-size:13px; color:var(--muted); line-height:1.7; margin-bottom:16px; }
+  .goal-progress-bar-wrap { margin-bottom:12px; }
+  .goal-progress-label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; }
+  .goal-progress-label span:first-child { font-weight:600; }
+  .goal-bar { height:6px; background:var(--cream); border-radius:3px; overflow:hidden; }
+  .goal-fill { height:100%; border-radius:3px; transition:width .6s ease; }
+  .goal-fill-gold { background:var(--gold); }
+  .goal-fill-green { background:var(--success); }
+  .goal-meta { display:flex; gap:16px; font-size:12px; color:var(--muted); }
+  .goal-meta span { display:flex; align-items:center; gap:5px; }
+
+  /* Progress update input */
+  .progress-update-area {
+    margin-top:16px; padding-top:16px; border-top:1px solid var(--border);
+  }
+  .progress-update-label { font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .progress-textarea {
+    width:100%; padding:12px 14px;
+    border:1px solid var(--border); background:var(--paper);
+    font-family:'DM Sans',sans-serif; font-size:13px; color:var(--ink);
+    outline:none; resize:vertical; min-height:90px; line-height:1.6;
+    transition:border-color .2s;
+  }
+  .progress-textarea:focus { border-color:var(--gold); background:var(--white); }
+  .progress-note { font-size:11px; color:var(--muted); margin-top:6px; line-height:1.5; }
+  .prev-updates { margin-top:14px; display:flex; flex-direction:column; gap:10px; }
+  .prev-update-item { padding:12px 14px; background:var(--paper); border-left:3px solid var(--gold); }
+  .prev-update-text { font-size:13px; line-height:1.6; }
+  .prev-update-meta { font-size:11px; color:var(--muted); margin-top:4px; }
+
+  /* Commitments */
+  .commit-list { display:flex; flex-direction:column; gap:10px; }
+  .commit-item { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; background:var(--white); border:1px solid var(--border); }
+  .commit-check { width:20px; height:20px; border:2px solid var(--border); border-radius:3px; flex-shrink:0; margin-top:1px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .commit-check.done { background:var(--success); border-color:var(--success); color:white; font-size:12px; }
+  .commit-text { font-size:13px; line-height:1.5; flex:1; }
+  .commit-text.done { text-decoration:line-through; color:var(--muted); }
+  .commit-meta { font-size:11px; color:var(--muted); margin-top:3px; }
+
+  /* Side info card */
+  .info-card { background:var(--white); border:1px solid var(--border); margin-bottom:16px; }
+  .info-card:last-child { margin-bottom:0; }
+  .info-card-hdr { padding:14px 18px; border-bottom:1px solid var(--border); font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; align-items:center; }
+  .info-card-body { padding:18px; }
+  .kv { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid #f5f2ec; font-size:13px; }
+  .kv:last-child { border-bottom:none; }
+  .kvl { color:var(--muted); font-size:12px; }
+  .kvv { font-weight:500; }
+
+  /* Session schedule mini card */
+  .next-session-card {
+    background:var(--portal-accent); color:var(--paper);
+    padding:18px 20px; margin-bottom:16px;
+  }
+  .nsc-label { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:rgba(201,168,76,.7); margin-bottom:8px; }
+  .nsc-date { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; margin-bottom:2px; }
+  .nsc-time { font-size:12px; color:rgba(248,245,240,.55); }
+
+  /* Privacy notice */
+  .privacy-notice {
+    display:flex; align-items:flex-start; gap:10px;
+    padding:12px 16px; background:var(--success-faint);
+    border:1px solid rgba(74,124,89,.2); font-size:12px;
+    color:#2f6b3c; line-height:1.6; margin-bottom:24px;
+  }
+
+  /* ═══════════════════════════════════════
+     S-19 MATERIALS LIBRARY
+  ════════════════════════════════════════ */
+  .materials-toolbar {
+    display:flex; gap:10px; align-items:center;
+    margin-bottom:24px; flex-wrap:wrap;
+  }
+  .search-box { flex:1; min-width:200px; position:relative; }
+  .search-box input { width:100%; padding:9px 16px 9px 36px; border:1px solid var(--border); background:var(--white); font-family:'DM Sans',sans-serif; font-size:13px; color:var(--ink); outline:none; }
+  .search-box input:focus { border-color:var(--gold); }
+  .search-icon { position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:14px; color:var(--muted); }
+  .fp { padding:7px 14px; border:1px solid var(--border); background:var(--white); font-size:12px; color:var(--ink); cursor:pointer; font-family:'DM Sans',sans-serif; }
+  .fp.active { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .materials-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .material-card {
+    background:var(--white); border:1px solid var(--border);
+    cursor:pointer; transition:all .2s;
+  }
+  .material-card:hover { border-color:var(--gold); transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.06); }
+  .material-thumb {
+    height:100px; display:flex; align-items:center; justify-content:center;
+    font-size:40px; border-bottom:1px solid var(--border);
+    position:relative;
+  }
+  .material-thumb-pdf { background:#fff5f5; }
+  .material-thumb-video { background:#f0f7ff; }
+  .material-thumb-doc { background:#f5fff8; }
+  .material-thumb-link { background:#fffaf0; }
+  .material-new-badge {
+    position:absolute; top:8px; right:8px;
+    background:var(--gold); color:var(--ink);
+    font-size:9px; font-weight:700; letter-spacing:.08em;
+    padding:2px 7px; text-transform:uppercase;
+  }
+  .material-body { padding:16px; }
+  .material-type { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
+  .material-title { font-size:14px; font-weight:600; margin-bottom:5px; line-height:1.4; }
+  .material-desc { font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:12px; }
+  .material-footer { display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--muted); }
+  .material-action { color:var(--gold); font-weight:600; font-size:12px; cursor:pointer; }
+
+  /* Material detail panel */
+  .material-detail-overlay {
+    position:fixed; inset:0; background:rgba(20,18,14,.5);
+    display:flex; align-items:flex-start; justify-content:flex-end;
+    padding:20px; z-index:100;
+  }
+  .material-detail-panel {
+    background:var(--white); width:420px; height:calc(100vh - 40px);
+    border:1px solid var(--border); display:flex; flex-direction:column;
+    overflow:hidden;
+  }
+  .mdp-header { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .mdp-title { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:300; }
+  .mdp-body { padding:24px; overflow-y:auto; flex:1; }
+  .mdp-preview { background:var(--paper); border:1px solid var(--border); height:180px; display:flex; align-items:center; justify-content:center; font-size:60px; margin-bottom:20px; }
+  .mdp-close { font-size:18px; cursor:pointer; color:var(--muted); }
+
+  /* ═══════════════════════════════════════
+     S-20 CLIENT INVOICE VIEW
+  ════════════════════════════════════════ */
+  .client-inv-table { width:100%; border-collapse:collapse; background:var(--white); border:1px solid var(--border); }
+  .client-inv-table th { padding:10px 18px; text-align:left; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--border); background:#faf8f5; }
+  .client-inv-table td { padding:14px 18px; font-size:13px; border-bottom:1px solid #f0ece5; vertical-align:middle; }
+  .client-inv-table tr:last-child td { border-bottom:none; }
+  .amount-num { font-family:'Cormorant Garamond',serif; font-size:16px; font-weight:600; }
+
+  /* ═══════════════════════════════════════
+     COACH VIEW — revoke access + portal toggle
+  ════════════════════════════════════════ */
+  .coach-shell { display:grid; grid-template-columns:220px 1fr; min-height:calc(100vh - 86px); }
+  .coach-sidebar { background:var(--ink); padding:28px 0; display:flex; flex-direction:column; }
+  .coach-logo { padding:0 24px 28px; border-bottom:1px solid rgba(255,255,255,.07); margin-bottom:16px; }
+  .coach-logo-text { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; color:var(--paper); letter-spacing:.06em; }
+  .coach-logo-text span { color:var(--gold); }
+  .cnl { padding:6px 24px; font-size:10px; font-weight:600; letter-spacing:.15em; text-transform:uppercase; color:rgba(255,255,255,.28); margin-top:6px; }
+  .cni { display:flex; align-items:center; gap:10px; padding:10px 24px; font-size:13px; color:rgba(248,245,240,.55); cursor:pointer; transition:all .15s; position:relative; }
+  .cni.active { color:var(--paper); background:rgba(201,168,76,.1); }
+  .cni.active::before { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--gold); }
+  .cni-icon { font-size:14px; width:18px; text-align:center; }
+  .cni-bottom { margin-top:auto; padding:18px 24px 0; border-top:1px solid rgba(255,255,255,.07); }
+  .cni-av { width:34px; height:34px; background:var(--gold); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--ink); flex-shrink:0; }
+  .cni-user { display:flex; align-items:center; gap:10px; }
+  .cni-name { font-size:12px; color:var(--paper); font-weight:500; }
+  .cni-role { font-size:10px; color:var(--muted); }
+  .coach-main { background:var(--paper); overflow-y:auto; }
+  .coach-ph { background:var(--white); padding:22px 36px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .coach-pt { font-family:'Cormorant Garamond',serif; font-size:26px; font-weight:300; }
+  .coach-ps { font-size:12px; color:var(--muted); margin-top:3px; }
+  .coach-pb { padding:28px 36px; }
+
+  /* Access toggle */
+  .access-panel { background:var(--white); border:1px solid var(--border); padding:24px; margin-bottom:24px; display:flex; align-items:center; gap:24px; }
+  .access-status-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  .access-status-dot.active { background:var(--success); box-shadow:0 0 0 3px rgba(74,124,89,.2); }
+  .access-status-dot.revoked { background:var(--danger); }
+  .access-label { font-size:14px; font-weight:600; }
+  .access-sublabel { font-size:12px; color:var(--muted); margin-top:2px; }
+  .access-actions { margin-left:auto; display:flex; gap:10px; }
+  .toggle-big { width:52px; height:28px; background:var(--success); border-radius:14px; position:relative; cursor:pointer; flex-shrink:0; transition:background .2s; }
+  .toggle-big-knob { position:absolute; width:22px; height:22px; background:white; border-radius:50%; top:3px; right:3px; transition:right .2s; box-shadow:0 2px 4px rgba(0,0,0,.15); }
+
+  .perms-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:24px; }
+  .perm-card { background:var(--white); border:1px solid var(--border); padding:16px; }
+  .perm-icon { font-size:22px; margin-bottom:8px; }
+  .perm-label { font-size:12px; font-weight:600; margin-bottom:3px; }
+  .perm-desc { font-size:11px; color:var(--muted); line-height:1.5; }
+  .perm-status { display:flex; align-items:center; gap:5px; margin-top:8px; font-size:11px; }
+  .perm-allowed { color:var(--success); font-weight:600; }
+  .perm-denied { color:var(--danger); font-weight:600; }
+
+  .alert { padding:14px 16px; display:flex; gap:12px; align-items:flex-start; margin-bottom:16px; }
+  .alert-success { background:rgba(74,124,89,.08); border:1px solid rgba(74,124,89,.25); }
+  .alert-danger { background:rgba(184,50,50,.08); border:1px solid rgba(184,50,50,.25); }
+  .alert-icon { font-size:16px; flex-shrink:0; margin-top:1px; }
+  .alert-text { font-size:12px; line-height:1.6; }
+  .alert-text strong { display:block; margin-bottom:2px; font-size:13px; }
+
+  /* Login screen */
+  .portal-login {
+    min-height:calc(100vh - 86px);
+    background:var(--portal-bg);
+    display:flex; align-items:center; justify-content:center;
+    padding:40px;
+  }
+  .portal-login-card {
+    background:var(--white); border:1px solid var(--border);
+    width:100%; max-width:420px; padding:48px;
+  }
+  .portal-login-logo { font-family:'Cormorant Garamond',serif; font-size:28px; font-weight:300; margin-bottom:4px; }
+  .portal-login-logo span { color:var(--gold); }
+  .portal-login-tagline { font-size:12px; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:36px; }
+  .fgroup { display:flex; flex-direction:column; gap:5px; margin-bottom:16px; }
+  .flabel { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .finput { padding:10px 13px; border:1px solid var(--border); background:var(--paper); font-family:'DM Sans',sans-serif; font-size:13px; color:var(--ink); outline:none; transition:border-color .2s; }
+  .finput:focus { border-color:var(--gold); }
+</style>
+</head>
+<body>
+
+<div class="scenario-header">
+  <div class="scenario-tag">Scenario 5</div>
+  <span>Client Portal: Goals, Progress &amp; Materials &nbsp;·&nbsp; Portal Login · S-18 Goals · S-19 Materials · S-20 Invoices · Coach: Access Control</span>
+</div>
+<div class="screen-tabs">
+  <div class="screen-tab active" onclick="sw('login')">Portal Login</div>
+  <div class="screen-tab" onclick="sw('goals')">S-18 · Goals &amp; Progress</div>
+  <div class="screen-tab" onclick="sw('materials')">S-19 · Materials</div>
+  <div class="screen-tab" onclick="sw('invoices')">S-20 · My Invoices</div>
+  <div class="screen-tab" onclick="sw('coach')">Coach: Access Control</div>
+</div>
+
+<!-- ═══════════ PORTAL LOGIN ═══════════ -->
+<div class="screen active" id="screen-login">
+  <div class="portal-login">
+    <div class="portal-login-card">
+      <div class="portal-login-logo">Meridian<span>.</span></div>
+      <div class="portal-login-tagline">Client Portal</div>
+
+      <div style="background:var(--success-faint);border:1px solid rgba(74,124,89,.2);padding:12px 14px;margin-bottom:28px;font-size:12px;color:#2f6b3c;line-height:1.6;">
+        <strong style="display:block;margin-bottom:2px;">You've been invited by Sarah Mitchell</strong>
+        Sign in to access your coaching goals, materials, and invoices.
+      </div>
+
+      <div class="fgroup">
+        <label class="flabel">Email Address</label>
+        <input class="finput" type="email" value="amara.levi@novabridge.com">
+      </div>
+      <div class="fgroup">
+        <label class="flabel">Password</label>
+        <input class="finput" type="password" value="••••••••••••">
+      </div>
+      <button class="btn btn-dark" style="width:100%;padding:13px;margin-top:8px;font-size:13px;">Sign In to My Portal →</button>
+
+      <div style="margin-top:20px;font-size:12px;color:var(--muted);text-align:center;">
+        <a href="#" style="color:var(--gold);text-decoration:none;">Forgot password?</a> &nbsp;·&nbsp;
+        <span>Powered by CoachOS</span>
+      </div>
+
+      <div style="margin-top:32px;padding-top:20px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.6;text-align:center;">
+        🔒 Your portal shows only your data. Other clients' information is never visible.<span class="anno">FR-CP-01</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ S-18 GOALS & PROGRESS ═══════════ -->
+<div class="screen" id="screen-goals">
+  <div class="portal-root">
+    <div class="portal-sidebar">
+      <div class="portal-brand">
+        <div class="portal-firm-logo">Meridian<span>.</span></div>
+        <div class="portal-firm-label">Client Portal</div>
+      </div>
+      <div class="portal-user-card">
+        <div class="portal-avatar">AL</div>
+        <div>
+          <div class="portal-user-name">Amara Levi</div>
+          <div class="portal-user-company">NovaBridge Capital</div>
+        </div>
+      </div>
+      <div class="portal-nav">
+        <div class="portal-nav-item active"><span class="portal-nav-icon">🎯</span>My Goals</div>
+        <div class="portal-nav-item"><span class="portal-nav-icon">📚</span>Materials</div>
+        <div class="portal-nav-item"><span class="portal-nav-icon">🧾</span>Invoices <span class="portal-nav-badge">1</span></div>
+      </div>
+      <div class="portal-bottom">
+        <div class="portal-bottom-label">Your Coach</div>
+        <div class="portal-coach-row">
+          <div class="coach-avatar-sm">SM</div>
+          <div>
+            <div class="coach-name">Sarah Mitchell</div>
+            <div style="font-size:10px;color:rgba(248,245,240,.3);">Meridian Executive Coaching</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="portal-main">
+      <div class="portal-topbar">
+        <div>
+          <div class="portal-page-title">My Goals<span class="anno">FR-CP-02</span></div>
+          <div class="portal-page-sub">Set by Sarah Mitchell · Updated by you</div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">Next session: Wed Feb 25 · 10:00 AM</div>
+      </div>
+      <div class="portal-body">
+
+        <!-- Privacy notice -->
+        <div class="privacy-notice">
+          <span style="font-size:14px;flex-shrink:0;">🔒</span>
+          <span>Your coach can see the progress updates you write here. Internal coaching notes are never shown to you — only your goals and commitments are visible.<span class="anno">FR-CP-01</span></span>
+        </div>
+
+        <div class="goals-grid">
+          <div>
+            <!-- Goal 1 — In Progress -->
+            <div class="goal-card">
+              <div class="goal-card-hdr">
+                <div>
+                  <div class="goal-card-title">Lead board-level communication with confidence</div>
+                  <div style="display:flex;gap:8px;margin-top:8px;align-items:center;"><span class="pill pill-gold">In Progress</span><span style="font-size:12px;color:var(--muted);">Target: Q2 board meeting</span></div>
+                </div>
+              </div>
+              <div class="goal-card-body">
+                <div class="goal-desc">Present quarterly strategy to the board with clarity and conviction. Be recognised as a decisive, data-informed voice at the leadership table.</div>
+                <div class="goal-progress-bar-wrap">
+                  <div class="goal-progress-label">
+                    <span style="color:var(--gold);">45% complete</span>
+                    <span>Target: Q2 2026</span>
+                  </div>
+                  <div class="goal-bar"><div class="goal-fill goal-fill-gold" style="width:45%;"></div></div>
+                </div>
+                <div class="goal-meta">
+                  <span>📅 Started Feb 8, 2026</span>
+                  <span>✏️ You last updated Feb 18</span>
+                </div>
+
+                <!-- Progress input -->
+                <div class="progress-update-area">
+                  <div class="progress-update-label">Add a progress update<span class="anno">FR-CP-03</span></div>
+                  <textarea class="progress-textarea" placeholder="How is this goal progressing? What have you done since last session?">I recorded the 3-minute opening statement three times this week. The third attempt felt significantly more natural. I'm still nervous about the Q&A section but feeling more prepared for the structural part.</textarea>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                    <div class="progress-note">Your coach Sarah will see this update. Last saved: just now.</div>
+                    <button class="btn btn-dark btn-sm">Save Update →</button>
+                  </div>
+                </div>
+
+                <!-- Previous updates -->
+                <div style="margin-top:16px;">
+                  <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Previous Updates</div>
+                  <div class="prev-updates">
+                    <div class="prev-update-item">
+                      <div class="prev-update-text">Completed the stakeholder mapping exercise. Identified 6 key board members whose concerns I need to address. Feeling clearer about the narrative arc.</div>
+                      <div class="prev-update-meta">Feb 14, 2026 · 3:22 PM</div>
+                    </div>
+                    <div class="prev-update-item">
+                      <div class="prev-update-text">Started reading the materials Sarah shared on executive presence. The section on "controlled vulnerability" was particularly useful.</div>
+                      <div class="prev-update-meta">Feb 10, 2026 · 9:05 AM</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Goal 2 — Not Started -->
+            <div class="goal-card">
+              <div class="goal-card-hdr">
+                <div>
+                  <div class="goal-card-title">Build executive presence in cross-functional meetings</div>
+                  <div style="display:flex;gap:8px;margin-top:8px;align-items:center;"><span class="pill pill-grey">Not Started</span></div>
+                </div>
+              </div>
+              <div class="goal-card-body">
+                <div class="goal-desc">Be consistently recognised as a calm, decisive voice in senior leadership forums. Reduce reactive responses and increase strategic framing in live discussions.</div>
+                <div class="goal-progress-bar-wrap">
+                  <div class="goal-progress-label">
+                    <span style="color:var(--muted);">Not yet started</span>
+                    <span>No target date set</span>
+                  </div>
+                  <div class="goal-bar"><div class="goal-fill goal-fill-gold" style="width:0%;"></div></div>
+                </div>
+                <div class="progress-update-area">
+                  <div class="progress-update-label">Add your first progress update</div>
+                  <textarea class="progress-textarea" placeholder="When you're ready to start on this goal, add an update here…"></textarea>
+                  <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                    <button class="btn btn-outline btn-sm">Save Update</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sidebar -->
+          <div>
+            <!-- Next session -->
+            <div class="next-session-card">
+              <div class="nsc-label">Next Session</div>
+              <div class="nsc-date">Wednesday, Feb 25</div>
+              <div class="nsc-time">10:00 – 11:00 AM · with Sarah Mitchell</div>
+            </div>
+
+            <!-- Commitments -->
+            <div class="info-card">
+              <div class="info-card-hdr">My Commitments<span class="anno">FR-CP-04</span></div>
+              <div class="info-card-body">
+                <div class="commit-list">
+                  <div class="commit-item">
+                    <div class="commit-check done">✓</div>
+                    <div>
+                      <div class="commit-text done">Record 3-minute board opening daily</div>
+                      <div class="commit-meta">Set Feb 19 · Share one recording by Feb 21</div>
+                    </div>
+                  </div>
+                  <div class="commit-item">
+                    <div class="commit-check"></div>
+                    <div>
+                      <div class="commit-text">Complete stakeholder concern mapping</div>
+                      <div class="commit-meta">Set Feb 19 · Due before next session</div>
+                    </div>
+                  </div>
+                  <div class="commit-item">
+                    <div class="commit-check"></div>
+                    <div>
+                      <div class="commit-text">Read "The Trusted Advisor" — chapters 4–6</div>
+                      <div class="commit-meta">Set Feb 12 · Ongoing</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Summary -->
+            <div class="info-card">
+              <div class="info-card-hdr">Goal Summary</div>
+              <div class="info-card-body">
+                <div class="kv"><span class="kvl">Total Goals</span><span class="kvv">2</span></div>
+                <div class="kv"><span class="kvl">In Progress</span><span class="kvv" style="color:var(--gold);">1</span></div>
+                <div class="kv"><span class="kvl">Not Started</span><span class="kvv" style="color:var(--muted);">1</span></div>
+                <div class="kv"><span class="kvl">Commitments</span><span class="kvv">3 (1 done)</span></div>
+                <div class="kv"><span class="kvl">Last Update</span><span class="kvv">Feb 18, 2026</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ S-19 MATERIALS ═══════════ -->
+<div class="screen" id="screen-materials">
+  <div class="portal-root">
+    <div class="portal-sidebar">
+      <div class="portal-brand"><div class="portal-firm-logo">Meridian<span>.</span></div><div class="portal-firm-label">Client Portal</div></div>
+      <div class="portal-user-card">
+        <div class="portal-avatar">AL</div>
+        <div><div class="portal-user-name">Amara Levi</div><div class="portal-user-company">NovaBridge Capital</div></div>
+      </div>
+      <div class="portal-nav">
+        <div class="portal-nav-item"><span class="portal-nav-icon">🎯</span>My Goals</div>
+        <div class="portal-nav-item active"><span class="portal-nav-icon">📚</span>Materials</div>
+        <div class="portal-nav-item"><span class="portal-nav-icon">🧾</span>Invoices <span class="portal-nav-badge">1</span></div>
+      </div>
+      <div class="portal-bottom">
+        <div class="portal-bottom-label">Your Coach</div>
+        <div class="portal-coach-row"><div class="coach-avatar-sm">SM</div><div><div class="coach-name">Sarah Mitchell</div><div style="font-size:10px;color:rgba(248,245,240,.3);">Meridian Executive Coaching</div></div></div>
+      </div>
+    </div>
+    <div class="portal-main">
+      <div class="portal-topbar">
+        <div>
+          <div class="portal-page-title">Materials<span class="anno">FR-CP-05</span></div>
+          <div class="portal-page-sub">Shared by Sarah Mitchell · 6 items · Available within 60 seconds of being shared</div>
+        </div>
+      </div>
+      <div class="portal-body">
+        <div class="materials-toolbar">
+          <div class="search-box"><span class="search-icon">🔍</span><input placeholder="Search materials…"></div>
+          <button class="fp active">All</button>
+          <button class="fp">PDF</button>
+          <button class="fp">Video</button>
+          <button class="fp">Document</button>
+          <button class="fp">Links</button>
+        </div>
+
+        <div class="materials-grid">
+          <!-- PDF -->
+          <div class="material-card">
+            <div class="material-thumb material-thumb-pdf">📄<div class="material-new-badge">New</div></div>
+            <div class="material-body">
+              <div class="material-type">PDF · Assessment</div>
+              <div class="material-title">DISC Behavioural Profile — Feb 2026</div>
+              <div class="material-desc">Your latest DISC assessment results with coaching interpretation notes.</div>
+              <div class="material-footer">
+                <span>Added Feb 19</span>
+                <span class="material-action">Download PDF →</span>
+              </div>
+            </div>
+          </div>
+          <!-- Video -->
+          <div class="material-card">
+            <div class="material-thumb material-thumb-video">🎬</div>
+            <div class="material-body">
+              <div class="material-type">Video · Workshop</div>
+              <div class="material-title">Executive Presence: The Board Room</div>
+              <div class="material-desc">45-min masterclass on commanding presence in high-stakes environments.</div>
+              <div class="material-footer">
+                <span>Added Feb 12 · 45 min</span>
+                <span class="material-action">Watch Now →</span>
+              </div>
+            </div>
+          </div>
+          <!-- Doc -->
+          <div class="material-card">
+            <div class="material-thumb material-thumb-doc">📝<div class="material-new-badge">New</div></div>
+            <div class="material-body">
+              <div class="material-type">Document · Exercise</div>
+              <div class="material-title">Stakeholder Concern Mapping Template</div>
+              <div class="material-desc">A structured template to map key board member priorities before your presentation.</div>
+              <div class="material-footer">
+                <span>Added Feb 19</span>
+                <span class="material-action">Open Document →</span>
+              </div>
+            </div>
+          </div>
+          <!-- PDF 2 -->
+          <div class="material-card">
+            <div class="material-thumb material-thumb-pdf">📄</div>
+            <div class="material-body">
+              <div class="material-type">PDF · Reading</div>
+              <div class="material-title">Controlled Vulnerability in Leadership</div>
+              <div class="material-desc">Research paper on authentic authority and when strategic vulnerability builds trust.</div>
+              <div class="material-footer">
+                <span>Added Feb 10</span>
+                <span class="material-action">Download PDF →</span>
+              </div>
+            </div>
+          </div>
+          <!-- Link -->
+          <div class="material-card">
+            <div class="material-thumb material-thumb-link">🔗</div>
+            <div class="material-body">
+              <div class="material-type">Link · Resource</div>
+              <div class="material-title">HBR: How to Speak Up in Meetings</div>
+              <div class="material-desc">Harvard Business Review article on reclaiming your voice in cross-functional leadership settings.</div>
+              <div class="material-footer">
+                <span>Added Feb 8</span>
+                <span class="material-action">Open Link →</span>
+              </div>
+            </div>
+          </div>
+          <!-- Playbook -->
+          <div class="material-card">
+            <div class="material-thumb material-thumb-doc">📋</div>
+            <div class="material-body">
+              <div class="material-type">Playbook · Framework</div>
+              <div class="material-title">The Board Communication Playbook</div>
+              <div class="material-desc">Sarah's personal framework for executive storytelling: structure, data, and narrative.</div>
+              <div class="material-footer">
+                <span>Added Feb 8</span>
+                <span class="material-action">Open Playbook →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:20px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;">
+          <span>🔒</span>
+          <span>Only materials shared by your coach are visible here. New items appear within 60 seconds of being shared.<span class="anno">FR-CP-05</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ S-20 CLIENT INVOICES ═══════════ -->
+<div class="screen" id="screen-invoices">
+  <div class="portal-root">
+    <div class="portal-sidebar">
+      <div class="portal-brand"><div class="portal-firm-logo">Meridian<span>.</span></div><div class="portal-firm-label">Client Portal</div></div>
+      <div class="portal-user-card">
+        <div class="portal-avatar">AL</div>
+        <div><div class="portal-user-name">Amara Levi</div><div class="portal-user-company">NovaBridge Capital</div></div>
+      </div>
+      <div class="portal-nav">
+        <div class="portal-nav-item"><span class="portal-nav-icon">🎯</span>My Goals</div>
+        <div class="portal-nav-item"><span class="portal-nav-icon">📚</span>Materials</div>
+        <div class="portal-nav-item active"><span class="portal-nav-icon">🧾</span>Invoices <span class="portal-nav-badge">1</span></div>
+      </div>
+      <div class="portal-bottom">
+        <div class="portal-bottom-label">Your Coach</div>
+        <div class="portal-coach-row"><div class="coach-avatar-sm">SM</div><div><div class="coach-name">Sarah Mitchell</div><div style="font-size:10px;color:rgba(248,245,240,.3);">Meridian Executive Coaching</div></div></div>
+      </div>
+    </div>
+    <div class="portal-main">
+      <div class="portal-topbar">
+        <div>
+          <div class="portal-page-title">My Invoices<span class="anno">FR-CP-06</span></div>
+          <div class="portal-page-sub">Your billing history with Meridian Executive Coaching</div>
+        </div>
+      </div>
+      <div class="portal-body">
+
+        <!-- Outstanding banner -->
+        <div class="alert alert-danger" style="margin-bottom:24px;">
+          <div class="alert-icon">💳</div>
+          <div class="alert-text">
+            <strong>You have an outstanding balance of $4,500 on INV-0043</strong>
+            Due March 5, 2026. Click the invoice below to pay via Stripe or contact your coach.
+          </div>
+        </div>
+
+        <table class="client-inv-table">
+          <thead>
+            <tr><th>Invoice</th><th>Description</th><th>Amount</th><th>Status</th><th>Due Date</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr style="background:#fffdf5;">
+              <td>
+                <div style="font-weight:700;color:var(--warn);">INV-0043</div>
+                <div style="font-size:11px;color:var(--muted);">Issued Feb 20, 2026</div>
+              </td>
+              <td>
+                <div style="font-size:13px;font-weight:500;">Executive Coaching Retainer — March 2026</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">+ 360° Stakeholder Interview Series</div>
+              </td>
+              <td>
+                <div class="amount-num">$7,500</div>
+                <div style="font-size:11px;color:var(--success);margin-top:2px;">$3,000 paid · $4,500 due</div>
+              </td>
+              <td><span class="pill pill-gold">Partial Payment</span></td>
+              <td style="font-weight:600;color:var(--warn);">Mar 5, 2026</td>
+              <td>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-success btn-sm">Pay Now →</button>
+                  <button class="btn btn-outline btn-sm">PDF</button>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div style="font-weight:600;">INV-0040</div>
+                <div style="font-size:11px;color:var(--muted);">Issued Jan 30, 2026</div>
+              </td>
+              <td>
+                <div style="font-size:13px;font-weight:500;">Executive Coaching Retainer — February 2026</div>
+              </td>
+              <td><div class="amount-num">$6,000</div></td>
+              <td><span class="pill pill-green">Paid</span></td>
+              <td style="color:var(--muted);">Feb 14, 2026</td>
+              <td><button class="btn btn-outline btn-sm">Download PDF</button></td>
+            </tr>
+            <tr>
+              <td>
+                <div style="font-weight:600;">INV-0036</div>
+                <div style="font-size:11px;color:var(--muted);">Issued Dec 30, 2025</div>
+              </td>
+              <td>
+                <div style="font-size:13px;font-weight:500;">Executive Coaching Retainer — January 2026</div>
+              </td>
+              <td><div class="amount-num">$6,000</div></td>
+              <td><span class="pill pill-green">Paid</span></td>
+              <td style="color:var(--muted);">Jan 14, 2026</td>
+              <td><button class="btn btn-outline btn-sm">Download PDF</button></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="margin-top:16px;font-size:12px;color:var(--muted);">PDF invoices download via a secure signed link. Payment history is read-only — contact your coach for any queries.<span class="anno">FR-CP-07</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ COACH: ACCESS CONTROL ═══════════ -->
+<div class="screen" id="screen-coach">
+  <div class="coach-shell">
+    <div class="coach-sidebar">
+      <div class="coach-logo"><div class="coach-logo-text">Coach<span>OS</span></div></div>
+      <div class="cnl">Main</div>
+      <div class="cni"><span class="cni-icon">⬛</span>Dashboard</div>
+      <div class="cni active"><span class="cni-icon">👥</span>Clients</div>
+      <div class="cni"><span class="cni-icon">📅</span>Schedule</div>
+      <div class="cni"><span class="cni-icon">📊</span>Pipeline</div>
+      <div class="cnl">Finance</div>
+      <div class="cni"><span class="cni-icon">🧾</span>Invoices</div>
+      <div class="cni"><span class="cni-icon">📈</span>Revenue</div>
+      <div class="cnl">Content</div>
+      <div class="cni"><span class="cni-icon">📚</span>Library</div>
+      <div class="cni"><span class="cni-icon">⚙️</span>Settings</div>
+      <div class="cni-bottom"><div class="cni-user"><div class="cni-av">SM</div><div><div class="cni-name">Sarah Mitchell</div><div class="cni-role">Business Owner</div></div></div></div>
+    </div>
+    <div class="coach-main">
+      <!-- Profile header -->
+      <div style="background:var(--white);border-bottom:1px solid var(--border);padding:22px 36px 0;">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:18px;">
+          <div style="width:52px;height:52px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:300;color:var(--ink);">AL</div>
+          <div>
+            <div style="font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;">Amara Levi</div>
+            <div style="font-size:12px;color:var(--muted);">CEO, NovaBridge Capital · Coach: Sarah Mitchell</div>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:10px;">
+            <button class="btn btn-outline btn-sm">Edit Client</button>
+            <button class="btn btn-dark btn-sm">+ Schedule Session</button>
+          </div>
+        </div>
+        <div style="display:flex;border-top:1px solid var(--border);">
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Overview</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Goals</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Activities</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Assessments</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Notes</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--ink);border-bottom:2px solid var(--gold);cursor:pointer;">Portal Access</div>
+        </div>
+      </div>
+
+      <div class="coach-pb">
+        <!-- Access toggle card -->
+        <div class="access-panel">
+          <div class="access-status-dot active"></div>
+          <div>
+            <div class="access-label">Client Portal Access — Active<span class="anno">FR-CP-08</span></div>
+            <div class="access-sublabel">Amara Levi last logged in: Feb 18, 2026 · 2:34 PM · Sessions active: 1</div>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:14px;align-items:center;">
+            <div class="toggle-big"><div class="toggle-big-knob"></div></div>
+            <button class="btn btn-danger btn-sm">Revoke Portal Access</button>
+          </div>
+        </div>
+
+        <!-- Revoke warning -->
+        <div class="alert alert-danger" style="margin-bottom:24px;">
+          <div class="alert-icon">⚠️</div>
+          <div class="alert-text">
+            <strong>Revoking access immediately invalidates all active sessions</strong>
+            Amara will be logged out instantly and unable to log back in. All portal data (goals, materials, invoices) remains stored but inaccessible until access is re-granted.<span class="anno">FR-CP-08</span>
+          </div>
+        </div>
+
+        <!-- What the client can see -->
+        <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;">Client Portal Permissions<span class="anno">FR-CP-01</span></div>
+        <div class="perms-grid" style="margin-bottom:28px;">
+          <div class="perm-card">
+            <div class="perm-icon">🎯</div>
+            <div class="perm-label">Goals &amp; Commitments</div>
+            <div class="perm-desc">Client sees their own goals and commitments. Can enter progress updates visible to coach.</div>
+            <div class="perm-status"><span class="perm-allowed">✓ Visible to client</span></div>
+          </div>
+          <div class="perm-card">
+            <div class="perm-icon">📝</div>
+            <div class="perm-label">Internal Notes</div>
+            <div class="perm-desc">Coach-only notes are never shown. Client cannot see what the coach writes privately.</div>
+            <div class="perm-status"><span class="perm-denied">✕ Hidden from client</span></div>
+          </div>
+          <div class="perm-card">
+            <div class="perm-icon">📚</div>
+            <div class="perm-label">Materials</div>
+            <div class="perm-desc">Only items marked "client-visible" are shown. Internal library content never appears.</div>
+            <div class="perm-status"><span class="perm-allowed">✓ Client-visible only</span></div>
+          </div>
+          <div class="perm-card">
+            <div class="perm-icon">🧾</div>
+            <div class="perm-label">Invoices</div>
+            <div class="perm-desc">Client sees their own invoices only. Can download PDF and pay via Stripe link.</div>
+            <div class="perm-status"><span class="perm-allowed">✓ Own invoices only</span></div>
+          </div>
+          <div class="perm-card">
+            <div class="perm-icon">👥</div>
+            <div class="perm-label">Other Clients</div>
+            <div class="perm-desc">Clients cannot see any other client's data, goals, invoices, or materials.</div>
+            <div class="perm-status"><span class="perm-denied">✕ Strictly isolated</span></div>
+          </div>
+          <div class="perm-card">
+            <div class="perm-icon">💬</div>
+            <div class="perm-label">Messaging</div>
+            <div class="perm-desc">In-app messaging is out of scope for V1. Clients cannot message coaches directly.</div>
+            <div class="perm-status"><span class="perm-denied">✕ Out of scope (V1)</span></div>
+          </div>
+        </div>
+
+        <!-- Invite history -->
+        <div style="background:var(--white);border:1px solid var(--border);">
+          <div style="padding:14px 20px;border-bottom:1px solid var(--border);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);">Portal Access Log</div>
+          <div style="padding:18px 20px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0;border-bottom:1px solid #f5f2ec;">
+              <div><strong>Invitation sent</strong> — amara.levi@novabridge.com</div>
+              <div style="font-size:11px;color:var(--muted);">Feb 19, 2026 · 3:00 PM · by Sarah Mitchell</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0;border-bottom:1px solid #f5f2ec;">
+              <div><strong>First login</strong> — Portal access activated</div>
+              <div style="font-size:11px;color:var(--muted);">Feb 19, 2026 · 4:12 PM</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 0;">
+              <div><strong>Progress update saved</strong> — Goal: Board communication</div>
+              <div style="font-size:11px;color:var(--muted);">Feb 18, 2026 · 2:34 PM · Visible to coach ✓</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function sw(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.screen-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+</script>
+</body>
+</html>

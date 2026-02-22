@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoachOS — Scenario 3: Session Cancellation & Missed Session</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #1a1714; --paper: #f8f5f0; --cream: #ede9e1;
+    --gold: #c9a84c; --gold-faint: rgba(201,168,76,0.10);
+    --muted: #8c8279; --white: #ffffff; --border: #d8d0c4;
+    --success: #4a7c59; --danger: #b83232; --warn: #b85c1a;
+    --danger-faint: rgba(184,50,50,0.08); --warn-faint: rgba(184,92,26,0.08);
+  }
+  body { font-family:'DM Sans',sans-serif; background:var(--paper); color:var(--ink); min-height:100vh; }
+
+  /* ── CHROME ── */
+  .scenario-header { background:var(--ink); color:var(--paper); padding:14px 40px; display:flex; align-items:center; gap:16px; font-size:12px; font-weight:500; letter-spacing:.09em; text-transform:uppercase; }
+  .scenario-tag { background:var(--gold); color:var(--ink); padding:4px 12px; font-weight:700; font-size:11px; }
+  .screen-tabs { display:flex; background:#f0ece5; border-bottom:1px solid var(--border); padding:0 40px; overflow-x:auto; }
+  .screen-tab { padding:13px 22px; font-size:12px; font-weight:500; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; transition:all .2s; }
+  .screen-tab.active { color:var(--ink); border-bottom-color:var(--gold); }
+  .screen { display:none; } .screen.active { display:block; }
+
+  /* ── SHELL ── */
+  .shell { display:grid; grid-template-columns:220px 1fr; min-height:calc(100vh - 86px); }
+  .sidebar { background:var(--ink); padding:28px 0; display:flex; flex-direction:column; }
+  .sidebar-logo { padding:0 24px 28px; border-bottom:1px solid rgba(255,255,255,.07); margin-bottom:16px; }
+  .sidebar-logo-text { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; color:var(--paper); letter-spacing:.06em; }
+  .sidebar-logo-text span { color:var(--gold); }
+  .nav-label { padding:6px 24px; font-size:10px; font-weight:600; letter-spacing:.15em; text-transform:uppercase; color:rgba(255,255,255,.28); margin-top:6px; }
+  .nav-item { display:flex; align-items:center; gap:10px; padding:10px 24px; font-size:13px; color:rgba(248,245,240,.55); cursor:pointer; transition:all .15s; position:relative; }
+  .nav-item.active { color:var(--paper); background:rgba(201,168,76,.1); }
+  .nav-item.active::before { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--gold); }
+  .nav-icon { font-size:14px; width:18px; text-align:center; }
+  .sidebar-bottom { margin-top:auto; padding:18px 24px 0; border-top:1px solid rgba(255,255,255,.07); }
+  .avatar { width:34px; height:34px; background:var(--gold); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--ink); flex-shrink:0; }
+  .sidebar-user { display:flex; align-items:center; gap:10px; }
+  .sidebar-user-name { font-size:12px; color:var(--paper); font-weight:500; }
+  .sidebar-user-role { font-size:10px; color:var(--muted); }
+  .main { background:var(--paper); overflow-y:auto; }
+  .page-header { background:var(--white); padding:22px 36px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .page-title { font-family:'Cormorant Garamond',serif; font-size:26px; font-weight:300; }
+  .page-subtitle { font-size:12px; color:var(--muted); margin-top:3px; }
+  .page-body { padding:28px 36px; }
+  .btn { padding:9px 18px; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600; cursor:pointer; border:none; letter-spacing:.06em; text-transform:uppercase; }
+  .btn-dark { background:var(--ink); color:var(--paper); }
+  .btn-outline { background:transparent; border:1px solid var(--border); color:var(--ink); }
+  .btn-danger { background:var(--danger); color:var(--white); }
+  .btn-warn { background:var(--warn); color:var(--white); }
+  .btn-sm { padding:7px 14px; font-size:11px; }
+  .pill { display:inline-block; padding:3px 10px; font-size:11px; font-weight:600; border-radius:2px; }
+  .pill-green { background:#d4edda; color:#2f6b3c; }
+  .pill-red { background:#fde8e8; color:var(--danger); }
+  .pill-orange { background:#fde8dc; color:var(--warn); }
+  .pill-grey { background:var(--cream); color:var(--muted); }
+  .pill-gold { background:rgba(201,168,76,.18); color:#8a6a18; }
+  .anno { display:inline-block; background:#2d2820; color:var(--gold); font-size:9px; font-weight:700; letter-spacing:.08em; padding:2px 7px; text-transform:uppercase; margin-left:6px; vertical-align:middle; }
+
+  /* ══ CALENDAR (S-07 context) ══ */
+  .cal-wrap { display:grid; grid-template-columns:1fr 260px; min-height:calc(100vh - 134px); }
+  .cal-toolbar { padding:16px 36px; background:var(--white); border-bottom:1px solid var(--border); display:flex; gap:10px; align-items:center; }
+  .cal-month { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:300; margin-left:6px; }
+  .cal-nav-btn { padding:7px 13px; border:1px solid var(--border); background:var(--white); font-size:13px; cursor:pointer; font-family:'DM Sans',sans-serif; }
+  .vt { display:flex; }
+  .vt-btn { padding:6px 13px; border:1px solid var(--border); font-size:12px; cursor:pointer; font-family:'DM Sans',sans-serif; color:var(--muted); }
+  .vt-btn.active { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .week-grid { display:grid; grid-template-columns:56px repeat(5,1fr); height:calc(100vh - 190px); overflow-y:auto; }
+  .whc { padding:10px 8px; text-align:center; border-bottom:1px solid var(--border); border-right:1px solid #f0ece5; background:var(--white); }
+  .whd { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .whdate { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:300; }
+  .whdate.today { color:var(--gold); }
+  .wtc { border-right:1px solid var(--border); background:var(--white); }
+  .ts { height:58px; padding:0 7px; display:flex; align-items:flex-start; padding-top:3px; }
+  .tl { font-size:10px; color:var(--muted); }
+  .wdc { border-right:1px solid #f0ece5; background:var(--white); }
+  .wdc.today-col { background:#fffdf8; }
+  .ds { height:58px; border-bottom:1px solid #faf7f3; position:relative; }
+  .ev { position:absolute; left:3px; right:3px; border-radius:2px; padding:3px 7px; font-size:11px; font-weight:600; cursor:pointer; overflow:hidden; }
+  .ev-s { background:#d4edda; border-left:3px solid #4a7c59; color:#1f4a2a; }
+  .ev-missed { background:#fde8e8; border-left:3px solid var(--danger); color:var(--danger); }
+  .ev-cancelled { background:#f5f2ec; border-left:3px solid var(--muted); color:var(--muted); opacity:.65; text-decoration:line-through; }
+  .ev-warn { background:#fde8dc; border-left:3px solid var(--warn); color:var(--warn); }
+  .ev-meta { font-size:10px; font-weight:400; opacity:.75; margin-top:1px; }
+  .ev-badge { display:inline-block; font-size:9px; font-weight:700; padding:1px 5px; margin-top:3px; border-radius:2px; text-decoration:none; }
+  .ev-badge-missed { background:var(--danger); color:white; }
+  .ev-badge-cancel { background:var(--muted); color:white; }
+  .cal-side { background:var(--white); border-left:1px solid var(--border); padding:20px; overflow-y:auto; }
+
+  /* ══ ACTIVITY MODAL (S-08) ══ */
+  .modal-overlay { background:rgba(20,18,14,0.55); padding:40px; display:flex; align-items:flex-start; justify-content:center; min-height:calc(100vh - 86px); }
+  .modal { background:var(--white); border:1px solid var(--border); width:100%; max-width:600px; }
+  .modal-header { padding:20px 26px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .modal-title { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; }
+  .modal-close { font-size:18px; cursor:pointer; color:var(--muted); padding:4px 8px; }
+  .modal-body { padding:26px; }
+  .modal-footer { padding:18px 26px; border-top:1px solid var(--border); display:flex; gap:10px; justify-content:flex-end; }
+  .type-picker { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:20px; }
+  .type-btn { padding:10px 8px; border:1px solid var(--border); background:var(--paper); text-align:center; cursor:pointer; font-size:12px; font-weight:500; transition:all .15s; }
+  .type-btn.sel { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .type-btn .type-icon { font-size:18px; display:block; margin-bottom:4px; }
+  .fgroup { display:flex; flex-direction:column; gap:5px; margin-bottom:16px; }
+  .fgroup-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .fgroup-row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  .flabel { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .finput { padding:9px 13px; border:1px solid var(--border); background:var(--paper); font-family:'DM Sans',sans-serif; font-size:13px; color:var(--ink); outline:none; transition:border-color .2s; }
+  .finput:focus { border-color:var(--gold); }
+  .fselect { padding:9px 13px; border:1px solid var(--border); background:var(--paper); font-family:'DM Sans',sans-serif; font-size:13px; color:var(--ink); outline:none; cursor:pointer; }
+  .ftextarea { padding:9px 13px; border:1px solid var(--border); background:var(--paper); font-family:'DM Sans',sans-serif; font-size:13px; color:var(--ink); outline:none; width:100%; resize:vertical; min-height:80px; }
+  .recurrence-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .rec-btn { padding:6px 12px; border:1px solid var(--border); background:var(--paper); font-size:12px; cursor:pointer; font-family:'DM Sans',sans-serif; }
+  .rec-btn.sel { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .info-row { display:flex; align-items:center; gap:8px; padding:10px 14px; background:rgba(201,168,76,.07); border:1px solid rgba(201,168,76,.25); font-size:12px; color:#8a6a18; margin-bottom:16px; }
+  .info-row-icon { font-size:14px; flex-shrink:0; }
+
+  /* ══ ACTIVITY DETAIL (S-09) ══ */
+  .detail-layout { display:grid; grid-template-columns:1fr 300px; gap:20px; }
+  .detail-card { background:var(--white); border:1px solid var(--border); margin-bottom:16px; }
+  .detail-card:last-child { margin-bottom:0; }
+  .detail-card-hdr { padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .detail-card-title { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .detail-card-body { padding:20px; }
+  .kv { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f5f2ec; font-size:13px; }
+  .kv:last-child { border-bottom:none; }
+  .kvl { color:var(--muted); font-size:12px; }
+  .kvv { font-weight:500; }
+  .edit-history-item { display:flex; gap:12px; padding:9px 0; border-bottom:1px solid #f5f2ec; font-size:12px; }
+  .edit-history-item:last-child { border-bottom:none; }
+  .edit-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); margin-top:3px; flex-shrink:0; }
+  .edit-text { flex:1; line-height:1.5; }
+  .edit-time { font-size:11px; color:var(--muted); margin-top:1px; }
+
+  /* ══ CANCELLATION MODAL ══ */
+  .cancel-modal { background:rgba(20,18,14,0.6); padding:40px; display:flex; align-items:flex-start; justify-content:center; min-height:calc(100vh - 86px); }
+  .cancel-modal-inner { background:var(--white); border:1px solid var(--border); width:100%; max-width:520px; }
+  .cancel-modal-header { padding:20px 24px; border-bottom:1px solid var(--border); }
+  .cancel-modal-title { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; }
+  .cancel-modal-subtitle { font-size:12px; color:var(--muted); margin-top:4px; }
+  .cancel-modal-body { padding:24px; }
+  .cancel-modal-footer { padding:18px 24px; border-top:1px solid var(--border); display:flex; gap:10px; justify-content:flex-end; }
+  .alert-box { padding:14px 16px; margin-bottom:16px; display:flex; gap:12px; align-items:flex-start; }
+  .alert-danger { background:var(--danger-faint); border:1px solid rgba(184,50,50,0.25); }
+  .alert-warn { background:var(--warn-faint); border:1px solid rgba(184,92,26,0.25); }
+  .alert-icon { font-size:16px; flex-shrink:0; margin-top:1px; }
+  .alert-text { font-size:12px; line-height:1.6; }
+  .alert-text strong { display:block; margin-bottom:3px; font-size:13px; }
+  .radio-group { display:flex; flex-direction:column; gap:10px; margin:16px 0; }
+  .radio-opt { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; border:1px solid var(--border); cursor:pointer; }
+  .radio-opt.sel { border-color:var(--ink); background:#faf9f6; }
+  .radio-opt input { margin-top:2px; accent-color:var(--ink); }
+  .radio-opt-label { font-size:13px; font-weight:500; }
+  .radio-opt-desc { font-size:11px; color:var(--muted); margin-top:2px; line-height:1.5; }
+
+  /* ══ MISSED SESSION RECORDING ══ */
+  .missed-badge { display:inline-flex; align-items:center; gap:8px; background:var(--danger-faint); border:1px solid rgba(184,50,50,0.3); padding:8px 14px; font-size:12px; font-weight:600; color:var(--danger); margin-bottom:16px; }
+  .missed-icon { font-size:14px; }
+  .notice-box { background:var(--warn-faint); border:1px solid rgba(184,92,26,0.3); padding:14px 16px; margin-bottom:16px; font-size:12px; color:var(--warn); line-height:1.6; }
+  .notice-box strong { display:block; margin-bottom:3px; font-size:13px; }
+
+  /* ── Mini calendar ── */
+  .mini-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center; }
+  .mg-lbl { font-size:10px; color:var(--muted); font-weight:600; padding:3px 0; }
+  .mg-day { font-size:12px; padding:4px; cursor:pointer; border-radius:2px; }
+  .mg-day:hover { background:var(--cream); }
+  .mg-day.today { background:var(--ink); color:var(--paper); }
+  .mg-day.missed { background:#fde8e8; color:var(--danger); font-weight:700; }
+  .mg-day.cancelled { background:var(--cream); color:var(--muted); text-decoration:line-through; }
+  .mg-day.normal-ev { color:var(--gold); font-weight:600; }
+
+  /* ── Policy badge ── */
+  .policy-card { background:var(--ink); color:var(--paper); padding:16px 20px; margin-bottom:16px; }
+  .policy-title { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:rgba(201,168,76,.7); margin-bottom:8px; }
+  .policy-value { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:300; margin-bottom:4px; }
+  .policy-desc { font-size:11px; color:rgba(248,245,240,.5); line-height:1.5; }
+
+  .section-divider { height:1px; background:var(--border); margin:20px 0; }
+  .qa { font-size:12px; color:var(--gold); cursor:pointer; font-weight:500; }
+</style>
+</head>
+<body>
+
+<div class="scenario-header">
+  <div class="scenario-tag">Scenario 3</div>
+  <span>Session Cancellation &amp; Missed Session Recording &nbsp;·&nbsp; S-07 Calendar · S-08 Activity Modal · S-09 Activity Detail · Cancellation Flow · Missed Session Recording</span>
+</div>
+<div class="screen-tabs">
+  <div class="screen-tab active" onclick="sw('calendar')">S-07 · Calendar (Overview)</div>
+  <div class="screen-tab" onclick="sw('activity-modal')">S-08 · Schedule Session Modal</div>
+  <div class="screen-tab" onclick="sw('activity-detail')">S-09 · Activity Detail</div>
+  <div class="screen-tab" onclick="sw('cancel-modal')">Cancellation Flow</div>
+  <div class="screen-tab" onclick="sw('missed')">Missed Session Recording</div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     S-07 CALENDAR — showing missed + cancelled events
+════════════════════════════════════════ -->
+<div class="screen active" id="screen-calendar">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="sidebar-logo"><div class="sidebar-logo-text">Coach<span>OS</span></div></div>
+      <div class="nav-label">Main</div>
+      <div class="nav-item"><span class="nav-icon">⬛</span>Dashboard</div>
+      <div class="nav-item"><span class="nav-icon">👥</span>Clients</div>
+      <div class="nav-item active"><span class="nav-icon">📅</span>Schedule</div>
+      <div class="nav-item"><span class="nav-icon">📊</span>Pipeline</div>
+      <div class="nav-label">Finance</div>
+      <div class="nav-item"><span class="nav-icon">🧾</span>Invoices</div>
+      <div class="nav-item"><span class="nav-icon">📈</span>Revenue</div>
+      <div class="nav-item"><span class="nav-icon">📚</span>Library</div>
+      <div class="nav-item"><span class="nav-icon">⚙️</span>Settings</div>
+      <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">SM</div><div><div class="sidebar-user-name">Sarah Mitchell</div><div class="sidebar-user-role">Business Owner</div></div></div></div>
+    </div>
+    <div class="main" style="overflow:hidden;">
+      <div class="cal-wrap">
+        <div>
+          <div class="cal-toolbar">
+            <button class="cal-nav-btn">‹</button>
+            <button class="cal-nav-btn">›</button>
+            <div class="cal-month">February 2026 <span class="anno">FR-ACT-13 · Cancellation Policy Active</span></div>
+            <div style="margin-left:auto;display:flex;gap:10px;align-items:center;">
+              <button class="btn btn-dark btn-sm">+ Activity</button>
+              <div class="vt"><button class="vt-btn">Day</button><button class="vt-btn active">Week</button><button class="vt-btn">Agenda</button></div>
+            </div>
+          </div>
+          <div class="week-grid">
+            <!-- Header -->
+            <div style="background:var(--white);border-bottom:1px solid var(--border);border-right:1px solid var(--border);"></div>
+            <div class="whc"><div class="whd">Mon</div><div class="whdate">16</div></div>
+            <div class="whc"><div class="whd">Tue</div><div class="whdate">17</div></div>
+            <div class="whc"><div class="whd">Wed</div><div class="whdate">18</div></div>
+            <div class="whc"><div class="whd">Thu</div><div class="whdate">19</div></div>
+            <div class="whc"><div class="whd">Fri</div><div class="whdate today">20</div></div>
+            <!-- Times -->
+            <div class="wtc">
+              <div class="ts"><span class="tl">8 AM</span></div><div class="ts"><span class="tl">9 AM</span></div>
+              <div class="ts"><span class="tl">10 AM</span></div><div class="ts"><span class="tl">11 AM</span></div>
+              <div class="ts"><span class="tl">12 PM</span></div><div class="ts"><span class="tl">1 PM</span></div>
+              <div class="ts"><span class="tl">2 PM</span></div><div class="ts"><span class="tl">3 PM</span></div>
+              <div class="ts"><span class="tl">4 PM</span></div>
+            </div>
+            <!-- Mon — normal session -->
+            <div class="wdc">
+              <div class="ds"></div><div class="ds"></div>
+              <div class="ds"><div class="ev ev-s" style="top:0;height:112px;">Session<br><span class="ev-meta">Robert Kwan · 10–11 AM</span></div></div>
+              <div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div>
+            </div>
+            <!-- Tue — MISSED session (cancelled within notice period) -->
+            <div class="wdc">
+              <div class="ds"></div><div class="ds"></div>
+              <div class="ds"><div class="ev ev-missed" style="top:0;height:112px;">
+                Session<br>
+                <span class="ev-meta">Amara Levi · 10–11 AM</span>
+                <span class="ev-badge ev-badge-missed">MISSED</span>
+              </div></div>
+              <div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div>
+            </div>
+            <!-- Wed — CANCELLED session (within notice period, rescheduled blocked) -->
+            <div class="wdc">
+              <div class="ds"></div><div class="ds"></div>
+              <div class="ds"><div class="ev ev-cancelled" style="top:0;height:112px;">
+                Session (Cancelled)<br>
+                <span class="ev-meta">James Thornton · 10 AM</span>
+                <span class="ev-badge ev-badge-cancel" style="text-decoration:none;">CANCELLED</span>
+              </div></div>
+              <div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div>
+            </div>
+            <!-- Thu — upcoming, within reschedule notice window (warning) -->
+            <div class="wdc">
+              <div class="ds"></div><div class="ds"></div>
+              <div class="ds"><div class="ev ev-warn" style="top:0;height:112px;">
+                Session ⚠<br>
+                <span class="ev-meta">Priya Patel · 10–11 AM</span>
+                <span class="ev-meta" style="font-size:9px;font-weight:600;">Reschedule window closing</span>
+              </div></div>
+              <div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div>
+            </div>
+            <!-- Fri (today) -->
+            <div class="wdc today-col">
+              <div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div>
+              <div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div><div class="ds"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Sidebar -->
+        <div class="cal-side">
+          <div style="margin-bottom:20px;">
+            <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">February 2026</div>
+            <div class="mini-grid">
+              <div class="mg-lbl">M</div><div class="mg-lbl">T</div><div class="mg-lbl">W</div><div class="mg-lbl">T</div><div class="mg-lbl">F</div><div class="mg-lbl">S</div><div class="mg-lbl">S</div>
+              <div></div><div></div><div></div><div></div><div></div><div class="mg-day">1</div><div class="mg-day">2</div>
+              <div class="mg-day">3</div><div class="mg-day">4</div><div class="mg-day">5</div><div class="mg-day">6</div><div class="mg-day">7</div><div class="mg-day">8</div><div class="mg-day">9</div>
+              <div class="mg-day">10</div><div class="mg-day">11</div><div class="mg-day">12</div><div class="mg-day">13</div><div class="mg-day">14</div><div class="mg-day">15</div><div class="mg-day">16</div>
+              <div class="mg-day normal-ev">17</div><div class="mg-day missed">18</div><div class="mg-day cancelled">19</div><div class="mg-day today">20</div><div class="mg-day">21</div><div class="mg-day">22</div><div class="mg-day">23</div>
+              <div class="mg-day">24</div><div class="mg-day">25</div><div class="mg-day">26</div><div class="mg-day">27</div><div class="mg-day">28</div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);"><div style="width:8px;height:8px;background:#4a7c59;border-radius:2px;"></div>Session</div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--danger);"><div style="width:8px;height:8px;background:var(--danger);border-radius:2px;"></div>Missed</div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);"><div style="width:8px;height:8px;background:var(--muted);border-radius:2px;opacity:.5;"></div>Cancelled</div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--warn);"><div style="width:8px;height:8px;background:var(--warn);border-radius:2px;"></div>Warning</div>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Policy card -->
+          <div class="policy-card">
+            <div class="policy-title">Cancellation Policy<span class="anno" style="margin-left:6px;">FR-ACT-13</span></div>
+            <div class="policy-value">48-hour notice required</div>
+            <div class="policy-desc">Sessions cancelled with less than 48 hours' notice are automatically recorded as Missed. Rescheduling is blocked within this window.</div>
+          </div>
+
+          <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">This Week Summary</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="padding:10px;background:var(--paper);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+              <div><div style="font-size:12px;font-weight:600;">Sessions Scheduled</div><div style="font-size:11px;color:var(--muted);">This week</div></div>
+              <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;">4</div>
+            </div>
+            <div style="padding:10px;background:#fde8e8;border:1px solid rgba(184,50,50,.25);display:flex;justify-content:space-between;align-items:center;">
+              <div><div style="font-size:12px;font-weight:600;color:var(--danger);">Missed Sessions</div><div style="font-size:11px;color:var(--muted);">Amara Levi · Tue</div></div>
+              <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;color:var(--danger);">1</div>
+            </div>
+            <div style="padding:10px;background:var(--cream);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+              <div><div style="font-size:12px;font-weight:600;color:var(--muted);">Cancelled</div><div style="font-size:11px;color:var(--muted);">James Thornton · Wed</div></div>
+              <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;color:var(--muted);">1</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     S-08 ACTIVITY MODAL — scheduling a recurring session
+════════════════════════════════════════ -->
+<div class="screen" id="screen-activity-modal">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="sidebar-logo"><div class="sidebar-logo-text">Coach<span>OS</span></div></div>
+      <div class="nav-label">Main</div>
+      <div class="nav-item"><span class="nav-icon">⬛</span>Dashboard</div>
+      <div class="nav-item"><span class="nav-icon">👥</span>Clients</div>
+      <div class="nav-item active"><span class="nav-icon">📅</span>Schedule</div>
+      <div class="nav-item"><span class="nav-icon">📊</span>Pipeline</div>
+      <div class="nav-label">Finance</div>
+      <div class="nav-item"><span class="nav-icon">🧾</span>Invoices</div>
+      <div class="nav-item"><span class="nav-icon">📈</span>Revenue</div>
+      <div class="nav-item"><span class="nav-icon">📚</span>Library</div>
+      <div class="nav-item"><span class="nav-icon">⚙️</span>Settings</div>
+      <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">SM</div><div><div class="sidebar-user-name">Sarah Mitchell</div><div class="sidebar-user-role">Business Owner</div></div></div></div>
+    </div>
+    <div class="main">
+      <div class="modal-overlay">
+        <div class="modal">
+          <div class="modal-header">
+            <div class="modal-title">New Activity<span class="anno">FR-ACT-01</span></div>
+            <div class="modal-close">✕</div>
+          </div>
+          <div class="modal-body">
+            <!-- Activity type picker -->
+            <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Activity Type</div>
+            <div class="type-picker">
+              <div class="type-btn sel"><span class="type-icon">🎯</span>Session</div>
+              <div class="type-btn"><span class="type-icon">📞</span>Call</div>
+              <div class="type-btn"><span class="type-icon">📅</span>Appointment</div>
+              <div class="type-btn"><span class="type-icon">✅</span>Task</div>
+              <div class="type-btn"><span class="type-icon">📚</span>Training</div>
+              <div class="type-btn"><span class="type-icon">✈️</span>Travel</div>
+              <div class="type-btn"><span class="type-icon">⚙️</span>Custom</div>
+            </div>
+
+            <!-- Client & deal -->
+            <div class="fgroup-row" style="margin-bottom:16px;">
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">Client *<span class="anno">FR-ACT-03</span></label>
+                <select class="fselect"><option>Amara Levi — NovaBridge</option></select>
+              </div>
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">Linked Deal</label>
+                <select class="fselect"><option>NovaBridge Capital · $24,000</option></select>
+              </div>
+            </div>
+
+            <!-- Title -->
+            <div class="fgroup">
+              <label class="flabel">Title *</label>
+              <input class="finput" value="Weekly Coaching Session — Amara Levi">
+            </div>
+
+            <!-- Date / Time / Duration -->
+            <div class="fgroup-row3" style="margin-bottom:16px;">
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">Date *</label>
+                <input class="finput" type="date" value="2026-02-25">
+              </div>
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">Start Time *</label>
+                <input class="finput" type="time" value="10:00">
+              </div>
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">Duration<span class="anno">FR-ACT-04</span></label>
+                <select class="fselect">
+                  <option>30 min</option><option selected>60 min</option><option>90 min</option><option>120 min</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Buffer time info -->
+            <div class="info-row">
+              <span class="info-row-icon">⏱</span>
+              <span><strong>30-min buffer</strong> applied after this session (ends 11:30 AM). No back-to-back bookings allowed.<span class="anno">FR-ACT-11</span></span>
+            </div>
+
+            <!-- Recurrence -->
+            <div class="fgroup">
+              <label class="flabel">Recurrence<span class="anno">FR-ACT-07</span></label>
+              <div class="recurrence-row">
+                <div class="rec-btn">None</div>
+                <div class="rec-btn">Daily</div>
+                <div class="rec-btn sel">Weekly</div>
+                <div class="rec-btn">Bi-weekly</div>
+                <div class="rec-btn">Monthly</div>
+              </div>
+            </div>
+
+            <div class="fgroup-row" style="margin-bottom:16px;">
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">Repeat on</label>
+                <select class="fselect"><option>Wednesday</option></select>
+              </div>
+              <div class="fgroup" style="margin-bottom:0;">
+                <label class="flabel">End Date</label>
+                <input class="finput" type="date" value="2026-06-30">
+              </div>
+            </div>
+
+            <!-- Reminders -->
+            <div class="fgroup">
+              <label class="flabel">Reminders<span class="anno">FR-ACT-09</span></label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div class="rec-btn sel">24h before (SMS)</div>
+                <div class="rec-btn sel">1h before (Calendar)</div>
+                <div class="rec-btn">+ Add reminder</div>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="fgroup">
+              <label class="flabel">Internal Notes (coach only)</label>
+              <textarea class="ftextarea" placeholder="Private session notes — not visible to client…"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline btn-sm">Cancel</button>
+            <button class="btn btn-dark btn-sm">Schedule Session + Sync Calendar →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     S-09 ACTIVITY DETAIL — full detail view
+════════════════════════════════════════ -->
+<div class="screen" id="screen-activity-detail">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="sidebar-logo"><div class="sidebar-logo-text">Coach<span>OS</span></div></div>
+      <div class="nav-label">Main</div>
+      <div class="nav-item"><span class="nav-icon">⬛</span>Dashboard</div>
+      <div class="nav-item"><span class="nav-icon">👥</span>Clients</div>
+      <div class="nav-item active"><span class="nav-icon">📅</span>Schedule</div>
+      <div class="nav-item"><span class="nav-icon">📊</span>Pipeline</div>
+      <div class="nav-label">Finance</div>
+      <div class="nav-item"><span class="nav-icon">🧾</span>Invoices</div>
+      <div class="nav-item"><span class="nav-icon">📈</span>Revenue</div>
+      <div class="nav-item"><span class="nav-icon">📚</span>Library</div>
+      <div class="nav-item"><span class="nav-icon">⚙️</span>Settings</div>
+      <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">SM</div><div><div class="sidebar-user-name">Sarah Mitchell</div><div class="sidebar-user-role">Business Owner</div></div></div></div>
+    </div>
+    <div class="main">
+      <div class="page-header">
+        <div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="page-title">Weekly Coaching Session</div>
+            <span class="pill pill-green">Completed</span>
+          </div>
+          <div class="page-subtitle">Amara Levi · Wed Feb 19, 2026 · 10:00–11:00 AM · ↻ Recurring (weekly)</div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-outline btn-sm">Edit</button>
+          <button class="btn btn-warn btn-sm">Reschedule</button>
+          <button class="btn btn-danger btn-sm">Cancel Session</button>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="detail-layout">
+          <div>
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Session Details<span class="anno">FR-ACT-04</span></div></div>
+              <div class="detail-card-body">
+                <div class="kv"><span class="kvl">Client</span><span class="kvv">Amara Levi — NovaBridge Capital</span></div>
+                <div class="kv"><span class="kvl">Activity Type</span><span class="kvv">🎯 Session</span></div>
+                <div class="kv"><span class="kvl">Date &amp; Time</span><span class="kvv">Wednesday, Feb 19, 2026 · 10:00–11:00 AM</span></div>
+                <div class="kv"><span class="kvl">Duration</span><span class="kvv">60 minutes</span></div>
+                <div class="kv"><span class="kvl">Buffer After</span><span class="kvv">30 minutes (until 11:30 AM)</span></div>
+                <div class="kv"><span class="kvl">Recurrence</span><span class="kvv">↻ Weekly · Every Wednesday · Until Jun 30, 2026</span></div>
+                <div class="kv"><span class="kvl">Coach</span><span class="kvv">Sarah Mitchell</span></div>
+                <div class="kv"><span class="kvl">Calendar Sync</span><span class="kvv" style="color:var(--success);">✓ Synced to Google Calendar</span></div>
+              </div>
+            </div>
+
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Session Notes (Internal)</div><span class="qa" style="font-size:11px;">Edit</span></div>
+              <div class="detail-card-body">
+                <p style="font-size:13px;line-height:1.7;color:var(--ink);">Focused on Q1 board presentation structure. Amara is making strong progress on synthesising data into narrative flow. Identified two areas of nervousness: opening 3 minutes and handling hostile questions. Assigned practice exercises — record opening statement daily this week.</p>
+                <div style="margin-top:12px;padding:10px;background:var(--paper);border:1px solid var(--border);">
+                  <div style="font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Post-session Commitment</div>
+                  <div style="font-size:13px;">Record 3-minute board opening daily and share one recording by Friday Feb 21.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Edit History<span class="anno">FR-ACT-15</span></div></div>
+              <div class="detail-card-body">
+                <div class="edit-history-item">
+                  <div class="edit-dot" style="background:var(--gold);"></div>
+                  <div class="edit-text">
+                    <div><strong>Session notes added</strong> by Sarah Mitchell</div>
+                    <div class="edit-time">Feb 19, 2026 · 11:14 AM</div>
+                  </div>
+                </div>
+                <div class="edit-history-item">
+                  <div class="edit-dot"></div>
+                  <div class="edit-text">
+                    <div><strong>Duration changed</strong> from 90 min → 60 min by Sarah Mitchell</div>
+                    <div class="edit-time">Feb 12, 2026 · 9:45 AM</div>
+                  </div>
+                </div>
+                <div class="edit-history-item">
+                  <div class="edit-dot"></div>
+                  <div class="edit-text">
+                    <div><strong>Session created</strong> · Recurring series started by Sarah Mitchell</div>
+                    <div class="edit-time">Feb 8, 2026 · 3:00 PM</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sidebar -->
+          <div>
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Reminders Sent</div></div>
+              <div class="detail-card-body">
+                <div class="kv"><span class="kvl">SMS (24h before)</span><span class="pill pill-green" style="font-size:11px;">Sent ✓</span></div>
+                <div class="kv"><span class="kvl">Calendar (1h before)</span><span class="pill pill-green" style="font-size:11px;">Sent ✓</span></div>
+              </div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Recurring Series</div></div>
+              <div class="detail-card-body">
+                <div class="kv"><span class="kvl">Pattern</span><span class="kvv">Weekly · Wednesdays</span></div>
+                <div class="kv"><span class="kvl">Next session</span><span class="kvv">Feb 25, 2026</span></div>
+                <div class="kv"><span class="kvl">Series ends</span><span class="kvv">Jun 30, 2026</span></div>
+                <div class="kv"><span class="kvl">Remaining</span><span class="kvv">19 sessions</span></div>
+                <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+                  <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Edit scope for changes:</div>
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    <button class="btn btn-outline btn-sm" style="width:100%;text-align:left;">This session only</button>
+                    <button class="btn btn-outline btn-sm" style="width:100%;text-align:left;">This &amp; following sessions</button>
+                    <button class="btn btn-outline btn-sm" style="width:100%;text-align:left;">All sessions in series</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Actions</div></div>
+              <div class="detail-card-body" style="display:flex;flex-direction:column;gap:8px;">
+                <button class="btn btn-warn" style="width:100%;">Reschedule Session</button>
+                <button class="btn btn-danger" style="width:100%;">Cancel Session</button>
+                <button class="btn btn-outline" style="width:100%;font-size:11px;">Record as Missed Session</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     CANCELLATION FLOW — modal with notice period check
+════════════════════════════════════════ -->
+<div class="screen" id="screen-cancel-modal">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="sidebar-logo"><div class="sidebar-logo-text">Coach<span>OS</span></div></div>
+      <div class="nav-label">Main</div>
+      <div class="nav-item"><span class="nav-icon">⬛</span>Dashboard</div>
+      <div class="nav-item"><span class="nav-icon">👥</span>Clients</div>
+      <div class="nav-item active"><span class="nav-icon">📅</span>Schedule</div>
+      <div class="nav-item"><span class="nav-icon">📊</span>Pipeline</div>
+      <div class="nav-label">Finance</div>
+      <div class="nav-item"><span class="nav-icon">🧾</span>Invoices</div>
+      <div class="nav-item"><span class="nav-icon">📈</span>Revenue</div>
+      <div class="nav-item"><span class="nav-icon">📚</span>Library</div>
+      <div class="nav-item"><span class="nav-icon">⚙️</span>Settings</div>
+      <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">SM</div><div><div class="sidebar-user-name">Sarah Mitchell</div><div class="sidebar-user-role">Business Owner</div></div></div></div>
+    </div>
+    <div class="main">
+      <div class="cancel-modal">
+        <div class="cancel-modal-inner">
+          <div class="cancel-modal-header">
+            <div class="cancel-modal-title">Cancel Session</div>
+            <div class="cancel-modal-subtitle">Weekly Coaching Session · Amara Levi · Wed Feb 18, 2026 · 10:00 AM</div>
+          </div>
+          <div class="cancel-modal-body">
+
+            <!-- DANGER ALERT — within notice period -->
+            <div class="alert-box alert-danger">
+              <div class="alert-icon">⛔</div>
+              <div class="alert-text">
+                <strong>Within 48-hour notice period</strong>
+                This session starts in <strong>18 hours</strong>. Your cancellation policy requires 48 hours' notice. Rescheduling is blocked. Cancellation will be recorded as a <strong>Missed Session</strong> on Amara Levi's profile.<span class="anno">FR-ACT-13</span>
+              </div>
+            </div>
+
+            <!-- WARN ALERT — calendar sync -->
+            <div class="alert-box alert-warn">
+              <div class="alert-icon">📅</div>
+              <div class="alert-text">
+                <strong>Google Calendar will be updated</strong>
+                The event will be removed from your calendar and Amara's calendar invite will be cancelled automatically.<span class="anno">FR-ACT-05</span>
+              </div>
+            </div>
+
+            <!-- Reason -->
+            <div class="fgroup">
+              <label class="flabel">Reason for Cancellation (internal, optional)</label>
+              <select class="fselect">
+                <option>Client requested</option>
+                <option>Coach unavailable</option>
+                <option>Client no-show</option>
+                <option>Emergency</option>
+                <option>Other</option>
+              </select>
+            </div>
+
+            <!-- Recurring scope -->
+            <div class="fgroup">
+              <label class="flabel">Cancellation scope<span class="anno">FR-ACT-08</span></label>
+              <div class="radio-group">
+                <label class="radio-opt sel">
+                  <input type="radio" name="scope" checked>
+                  <div>
+                    <div class="radio-opt-label">This session only</div>
+                    <div class="radio-opt-desc">Only Wed Feb 18 is cancelled. The recurring series (every Wednesday) continues unaffected.</div>
+                  </div>
+                </label>
+                <label class="radio-opt">
+                  <input type="radio" name="scope">
+                  <div>
+                    <div class="radio-opt-label">This and all following sessions</div>
+                    <div class="radio-opt-desc">Cancels Feb 18 and ends the recurring series. The next 19 scheduled sessions will be removed.</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+          </div>
+          <div class="cancel-modal-footer">
+            <button class="btn btn-outline btn-sm">Keep Session</button>
+            <button class="btn btn-danger btn-sm">Confirm Cancellation → Record as Missed</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     MISSED SESSION RECORDING — on client profile
+════════════════════════════════════════ -->
+<div class="screen" id="screen-missed">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="sidebar-logo"><div class="sidebar-logo-text">Coach<span>OS</span></div></div>
+      <div class="nav-label">Main</div>
+      <div class="nav-item"><span class="nav-icon">⬛</span>Dashboard</div>
+      <div class="nav-item active"><span class="nav-icon">👥</span>Clients</div>
+      <div class="nav-item"><span class="nav-icon">📅</span>Schedule</div>
+      <div class="nav-item"><span class="nav-icon">📊</span>Pipeline</div>
+      <div class="nav-label">Finance</div>
+      <div class="nav-item"><span class="nav-icon">🧾</span>Invoices</div>
+      <div class="nav-item"><span class="nav-icon">📈</span>Revenue</div>
+      <div class="nav-item"><span class="nav-icon">📚</span>Library</div>
+      <div class="nav-item"><span class="nav-icon">⚙️</span>Settings</div>
+      <div class="sidebar-bottom"><div class="sidebar-user"><div class="avatar">SM</div><div><div class="sidebar-user-name">Sarah Mitchell</div><div class="sidebar-user-role">Business Owner</div></div></div></div>
+    </div>
+    <div class="main">
+      <!-- Profile header -->
+      <div style="background:var(--white);border-bottom:1px solid var(--border);padding:22px 36px 0;">
+        <div style="display:flex;align-items:flex-start;gap:16px;margin-bottom:18px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;color:var(--ink);flex-shrink:0;">AL</div>
+          <div style="flex:1;">
+            <div style="font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;">Amara Levi <span class="pill pill-green" style="font-size:12px;margin-left:8px;">Active</span></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+              <span>CEO, NovaBridge Capital</span>·<span>Coach: Sarah Mitchell</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;border-top:1px solid var(--border);">
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Overview</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Goals</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--ink);border-bottom:2px solid var(--gold);cursor:pointer;">Activities</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Assessments</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Notes</div>
+          <div style="padding:11px 18px;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer;">Invoices</div>
+        </div>
+      </div>
+
+      <div class="page-body">
+        <!-- Missed session alert banner -->
+        <div class="alert-box alert-danger" style="margin-bottom:24px;">
+          <div class="alert-icon">⛔</div>
+          <div class="alert-text">
+            <strong>1 Missed Session on record</strong>
+            Session on Tue Feb 17, 2026 was cancelled within the 48-hour notice window. Recorded automatically as Missed. Only the coach can update this status.<span class="anno">FR-ACT-13</span>
+          </div>
+        </div>
+
+        <div class="detail-layout">
+          <div>
+            <!-- Activity table -->
+            <div style="background:var(--white);border:1px solid var(--border);">
+              <div style="padding:14px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                <div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);">Engagement History<span class="anno">FR-CRM-09</span></div>
+                <button class="btn btn-dark btn-sm">+ Log Activity</button>
+              </div>
+              <table style="width:100%;border-collapse:collapse;">
+                <thead>
+                  <tr>
+                    <th style="padding:9px 16px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);background:#faf8f5;">Date</th>
+                    <th style="padding:9px 16px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);background:#faf8f5;">Activity</th>
+                    <th style="padding:9px 16px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);background:#faf8f5;">Status</th>
+                    <th style="padding:9px 16px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);background:#faf8f5;">Coach</th>
+                    <th style="padding:9px 16px;background:#faf8f5;border-bottom:1px solid var(--border);"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style="background:var(--white);">
+                    <td style="padding:12px 16px;font-size:12px;border-bottom:1px solid #f5f2ec;">Feb 19, 2026</td>
+                    <td style="padding:12px 16px;font-size:13px;border-bottom:1px solid #f5f2ec;font-weight:500;">🎯 Session — Q1 Review</td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;"><span class="pill pill-green">Completed</span></td>
+                    <td style="padding:12px 16px;font-size:12px;border-bottom:1px solid #f5f2ec;color:var(--muted);">S. Mitchell</td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;"><span class="qa">View →</span></td>
+                  </tr>
+                  <!-- MISSED SESSION ROW -->
+                  <tr style="background:#fff9f9;">
+                    <td style="padding:12px 16px;font-size:12px;border-bottom:1px solid #f5f2ec;color:var(--danger);">Feb 17, 2026</td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;">
+                      <div style="font-size:13px;font-weight:500;color:var(--danger);">⛔ Session — Weekly Coaching</div>
+                      <div style="font-size:11px;color:var(--muted);margin-top:2px;">Cancelled 18h before start · Below 48h notice threshold</div>
+                    </td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;"><span class="pill pill-red">Missed Session</span></td>
+                    <td style="padding:12px 16px;font-size:12px;border-bottom:1px solid #f5f2ec;color:var(--muted);">S. Mitchell</td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;"><span class="qa" style="color:var(--danger);">View →</span></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 16px;font-size:12px;border-bottom:1px solid #f5f2ec;">Feb 12, 2026</td>
+                    <td style="padding:12px 16px;font-size:13px;border-bottom:1px solid #f5f2ec;font-weight:500;">🎯 Session — Stakeholder Mapping</td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;"><span class="pill pill-green">Completed</span></td>
+                    <td style="padding:12px 16px;font-size:12px;border-bottom:1px solid #f5f2ec;color:var(--muted);">S. Mitchell</td>
+                    <td style="padding:12px 16px;border-bottom:1px solid #f5f2ec;"><span class="qa">View →</span></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 16px;font-size:12px;">Feb 5, 2026</td>
+                    <td style="padding:12px 16px;font-size:13px;font-weight:500;">📞 Call — Discovery</td>
+                    <td style="padding:12px 16px;"><span class="pill pill-green">Completed</span></td>
+                    <td style="padding:12px 16px;font-size:12px;color:var(--muted);">S. Mitchell</td>
+                    <td style="padding:12px 16px;"><span class="qa">View →</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Stats sidebar -->
+          <div>
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Engagement Stats</div></div>
+              <div class="detail-card-body">
+                <div class="kv"><span class="kvl">Total Sessions</span><span class="kvv">8</span></div>
+                <div class="kv"><span class="kvl">Completed</span><span class="kvv" style="color:var(--success);">7</span></div>
+                <div class="kv"><span class="kvl">Missed</span><span class="kvv" style="color:var(--danger);font-weight:700;">1</span></div>
+                <div class="kv"><span class="kvl">Cancelled (notice)</span><span class="kvv">0</span></div>
+                <div class="kv"><span class="kvl">Attendance Rate</span><span class="kvv" style="color:var(--success);">87.5%</span></div>
+              </div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-card-hdr"><div class="detail-card-title">Missed Session Detail</div></div>
+              <div class="detail-card-body">
+                <div class="missed-badge"><span class="missed-icon">⛔</span>Missed Session</div>
+                <div class="kv"><span class="kvl">Original date</span><span class="kvv">Feb 17, 2026</span></div>
+                <div class="kv"><span class="kvl">Cancelled at</span><span class="kvv">Feb 16, 4:12 PM</span></div>
+                <div class="kv"><span class="kvl">Hours notice</span><span class="kvv" style="color:var(--danger);">18h (below 48h policy)</span></div>
+                <div class="kv"><span class="kvl">Recorded by</span><span class="kvv">System (auto)</span></div>
+                <div class="kv"><span class="kvl">Reason</span><span class="kvv">Client requested</span></div>
+                <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+                  <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Only the coach can update this status</div>
+                  <button class="btn btn-outline btn-sm" style="width:100%;">Override Status (Coach Only)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function sw(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.screen-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+</script>
+</body>
+</html>
